@@ -42,8 +42,16 @@ def status(_: Principal = Depends(USE)) -> dict[str, Any]:
 @router.get("/tools", summary="Approved tool catalog with JSON input schemas")
 def tools(_: Principal = Depends(USE)) -> list[dict[str, Any]]:
     defs = {d["name"]: d for d in anthropic_tool_definitions()}
-    return [{"name": s.name, "description": s.description, "permission": s.permission.value,
-             "read_only": s.read_only, "input_schema": defs[s.name]["input_schema"]} for s in TOOLS.values()]
+    return [
+        {
+            "name": s.name,
+            "description": s.description,
+            "permission": s.permission.value,
+            "read_only": s.read_only,
+            "input_schema": defs[s.name]["input_schema"],
+        }
+        for s in TOOLS.values()
+    ]
 
 
 @router.get("/sample-questions")
@@ -52,14 +60,16 @@ def sample_questions(_: Principal = Depends(USE)) -> list[str]:
 
 
 @router.post("/investigations", summary="Run an investigation (offline engine or live LLM)")
-def investigate(body: InvestigationRequest, principal: Principal = Depends(USE),
-                session: Session = Depends(get_db)) -> dict[str, Any]:
+def investigate(
+    body: InvestigationRequest, principal: Principal = Depends(USE), session: Session = Depends(get_db)
+) -> dict[str, Any]:
     return agent.investigate(session, principal, body.question, ticket_number=body.ticket_number, mode=body.mode)
 
 
 @router.get("/investigations")
-def investigations(limit: int = Query(30, le=200), principal: Principal = Depends(USE),
-                   session: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def investigations(
+    limit: int = Query(30, le=200), principal: Principal = Depends(USE), session: Session = Depends(get_db)
+) -> list[dict[str, Any]]:
     return agent.list_investigations(session, principal, limit)
 
 
@@ -69,14 +79,16 @@ def investigation(uid: str, principal: Principal = Depends(USE), session: Sessio
 
 
 @router.post("/investigations/{uid}/save-rca-draft", summary="Human-confirmed: store the AI RCA draft on the ticket")
-def save_rca_draft(uid: str, body: SaveRcaDraftRequest, principal: Principal = Depends(USE),
-                   session: Session = Depends(get_db)) -> dict[str, Any]:
+def save_rca_draft(
+    uid: str, body: SaveRcaDraftRequest, principal: Principal = Depends(USE), session: Session = Depends(get_db)
+) -> dict[str, Any]:
     if not body.confirm:
         raise ValidationFailedError("Set confirm=true to save the AI-generated draft (it will be a DRAFT RCA)")
     return agent.save_rca_draft(session, principal, uid, body.ticket_number)
 
 
 @router.post("/investigations/{uid}/attach", summary="Attach the investigation to a ticket as evidence")
-def attach(uid: str, body: AttachRequest, principal: Principal = Depends(USE),
-           session: Session = Depends(get_db)) -> dict[str, Any]:
+def attach(
+    uid: str, body: AttachRequest, principal: Principal = Depends(USE), session: Session = Depends(get_db)
+) -> dict[str, Any]:
     return agent.attach_to_ticket(session, principal, uid, body.ticket_number)

@@ -21,7 +21,8 @@ class LiveInvestigator(Protocol):
     name: str
     model: str
 
-    def investigate(self, question: str, context: str,
-                    call_tool: Callable[[str, dict[str, Any]], ToolCallRecord]) -> tuple[dict[str, Any], dict[str, Any]]:
+    def investigate(
+        self, question: str, context: str, call_tool: Callable[[str, dict[str, Any]], ToolCallRecord]
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Run the agentic loop. Returns (final JSON answer, usage statistics)."""
         ...

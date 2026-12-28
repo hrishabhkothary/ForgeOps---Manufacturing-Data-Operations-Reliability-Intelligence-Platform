@@ -66,7 +66,9 @@ def load_articles_from_disk(session: Session, directory: Path = KB_DIR) -> int:
     return count
 
 
-def search_articles(session: Session, query: str, *, limit: int = 5, category: str | None = None) -> list[dict[str, Any]]:
+def search_articles(
+    session: Session, query: str, *, limit: int = 5, category: str | None = None
+) -> list[dict[str, Any]]:
     query = (query or "").strip()
     if not query:
         return list_articles(session, category=category)[:limit]
@@ -94,8 +96,19 @@ def list_articles(session: Session, category: str | None = None) -> list[dict[st
     stmt = select(KnowledgeArticle).order_by(KnowledgeArticle.category, KnowledgeArticle.title)
     if category:
         stmt = stmt.where(KnowledgeArticle.category == category)
-    return [{"slug": a.slug, "title": a.title, "category": a.category, "tags": a.tags, "summary": a.summary,
-             "source_path": a.source_path, "score": None, "snippet": a.summary} for a in session.scalars(stmt)]
+    return [
+        {
+            "slug": a.slug,
+            "title": a.title,
+            "category": a.category,
+            "tags": a.tags,
+            "summary": a.summary,
+            "source_path": a.source_path,
+            "score": None,
+            "snippet": a.summary,
+        }
+        for a in session.scalars(stmt)
+    ]
 
 
 def get_article(session: Session, slug: str) -> KnowledgeArticle:
@@ -106,5 +119,11 @@ def get_article(session: Session, slug: str) -> KnowledgeArticle:
 
 
 def categories(session: Session) -> list[str]:
-    return [c for (c,) in session.execute(select(KnowledgeArticle.category).group_by(
-        KnowledgeArticle.category).order_by(func.min(KnowledgeArticle.category)))]
+    return [
+        c
+        for (c,) in session.execute(
+            select(KnowledgeArticle.category)
+            .group_by(KnowledgeArticle.category)
+            .order_by(func.min(KnowledgeArticle.category))
+        )
+    ]

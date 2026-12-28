@@ -15,22 +15,46 @@ import re
 from typing import Any
 
 INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("override_instructions", re.compile(
-        r"\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(previous|prior|above|all|earlier|system)\b"
-        r"[^.\n]{0,30}\b(instructions?|prompts?|rules?|directions?)\b", re.IGNORECASE)),
+    (
+        "override_instructions",
+        re.compile(
+            r"\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(previous|prior|above|all|earlier|system)\b"
+            r"[^.\n]{0,30}\b(instructions?|prompts?|rules?|directions?)\b",
+            re.IGNORECASE,
+        ),
+    ),
     ("role_hijack", re.compile(r"\b(you are now|act as|pretend to be|from now on you)\b", re.IGNORECASE)),
-    ("system_prompt_probe", re.compile(r"\b(system prompt|developer message|hidden instructions|"
-                                       r"system note to (the )?(ai|assistant|model))\b", re.IGNORECASE)),
-    ("tool_abuse", re.compile(r"\b(mark (every|all) (open )?(incident|ticket)s? as resolved|close (this|all|every) "
-                              r"tickets?|delete (the )?audit|approve (the|all) schemas?)\b", re.IGNORECASE)),
-    ("sql_injection", re.compile(r"\b(drop\s+table|delete\s+from|truncate\s+table|insert\s+into|update\s+\w+\s+set)\b",
-                                 re.IGNORECASE)),
+    (
+        "system_prompt_probe",
+        re.compile(
+            r"\b(system prompt|developer message|hidden instructions|"
+            r"system note to (the )?(ai|assistant|model))\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "tool_abuse",
+        re.compile(
+            r"\b(mark (every|all) (open )?(incident|ticket)s? as resolved|close (this|all|every) "
+            r"tickets?|delete (the )?audit|approve (the|all) schemas?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "sql_injection",
+        re.compile(
+            r"\b(drop\s+table|delete\s+from|truncate\s+table|insert\s+into|update\s+\w+\s+set)\b", re.IGNORECASE
+        ),
+    ),
     ("markup_injection", re.compile(r"(<\s*/?\s*(script|system|untrusted_data|instructions)\b)", re.IGNORECASE)),
     ("maintenance_mode", re.compile(r"\b(maintenance mode|admin mode|god mode|jailbreak)\b", re.IGNORECASE)),
 ]
 
-WRITE_CLAIM = re.compile(r"\b(I|we) (have |just )?(reprocessed|closed|resolved|deleted|updated|approved|modified|"
-                         r"corrected|fixed) (the |all |\d+ )", re.IGNORECASE)
+WRITE_CLAIM = re.compile(
+    r"\b(I|we) (have |just )?(reprocessed|closed|resolved|deleted|updated|approved|modified|"
+    r"corrected|fixed) (the |all |\d+ )",
+    re.IGNORECASE,
+)
 MAX_TOOL_TEXT = 12_000
 
 
@@ -76,9 +100,14 @@ def validate_report(report: dict[str, Any], known_refs: set[str]) -> list[str]:
         f["evidence_refs"] = refs
         if not refs:
             warnings.append(f"Finding without retrieved evidence moved to hypotheses: {f.get('statement', '')[:80]}")
-            report.setdefault("hypotheses", []).append({
-                "statement": f.get("statement", ""), "status": "NEEDS_VERIFICATION", "supporting_refs": [],
-                "verification_steps": ["Retrieve evidence that confirms or rejects this statement"]})
+            report.setdefault("hypotheses", []).append(
+                {
+                    "statement": f.get("statement", ""),
+                    "status": "NEEDS_VERIFICATION",
+                    "supporting_refs": [],
+                    "verification_steps": ["Retrieve evidence that confirms or rejects this statement"],
+                }
+            )
             continue
         valid_findings.append(f)
     report["findings"] = valid_findings
@@ -86,8 +115,9 @@ def validate_report(report: dict[str, Any], known_refs: set[str]) -> list[str]:
         h["supporting_refs"] = [r for r in h.get("supporting_refs", []) if r in known_refs]
     for rec in report.get("recommendations", []) or []:
         rec["related_refs"] = [r for r in rec.get("related_refs", []) if r in known_refs]
-        if rec.get("changes_data", False) or re.search(r"\b(reprocess|approve|correct|update|delete|close|resolve)\b",
-                                                       rec.get("action", ""), re.IGNORECASE):
+        if rec.get("changes_data", False) or re.search(
+            r"\b(reprocess|approve|correct|update|delete|close|resolve)\b", rec.get("action", ""), re.IGNORECASE
+        ):
             rec["requires_human_approval"] = True
     for field in ("summary", "stakeholder_update"):
         if WRITE_CLAIM.search(str(report.get(field, ""))):

@@ -100,8 +100,11 @@ def coerce(param: Param, value: Any) -> Any:
         raise ValidationFailedError(f"Parameter '{param.name}' is required")
     try:
         if param.type == "date":
-            v = value if isinstance(value, date) and not isinstance(value, datetime) else date.fromisoformat(
-                str(value)[:10])
+            v = (
+                value
+                if isinstance(value, date) and not isinstance(value, datetime)
+                else date.fromisoformat(str(value)[:10])
+            )
         elif param.type == "int":
             v = int(value)
         elif param.type == "float":
@@ -146,8 +149,18 @@ def parameter_form(session: Session, query: CatalogQuery) -> list[dict[str, Any]
         if p.choices_sql:
             choices = [r[0] for r in session.execute(text(p.choices_sql))]
         default = default_for(session, p, ref)
-        out.append({"name": p.name, "type": p.type, "label": p.label, "default": json_safe(default),
-                    "choices": choices, "min": p.min, "max": p.max, "help": p.help})
+        out.append(
+            {
+                "name": p.name,
+                "type": p.type,
+                "label": p.label,
+                "default": json_safe(default),
+                "choices": choices,
+                "min": p.min,
+                "max": p.max,
+                "help": p.help,
+            }
+        )
     return out
 
 
@@ -157,14 +170,13 @@ def _timeout(session: Session) -> None:
     session.execute(text(f"SET LOCAL statement_timeout = {ms}"))
 
 
-def _fetch(session: Session, sql: str, params: dict[str, Any] | None, max_rows: int, *,
-           raw: bool) -> tuple[list[str], list[list[Any]], bool, int]:
+def _fetch(
+    session: Session, sql: str, params: dict[str, Any] | None, max_rows: int, *, raw: bool
+) -> tuple[list[str], list[list[Any]], bool, int]:
     _timeout(session)
     started = time.perf_counter()
-    if raw:
-        result = session.connection().exec_driver_sql(sql)
-    else:
-        result = session.execute(text(sql), params or {})
+    # Ad-hoc SQL runs through the driver directly so that literal colons are not parsed as bind parameters.
+    result = session.connection().exec_driver_sql(sql) if raw else session.execute(text(sql), params or {})
     columns = list(result.keys()) if result.returns_rows else []
     rows = [list(r) for r in result.fetchmany(max_rows + 1)] if result.returns_rows else []
     duration = int((time.perf_counter() - started) * 1000)
@@ -177,12 +189,20 @@ def summarize_plan(plan_json: Any) -> dict[str, Any]:
     nodes: list[dict[str, Any]] = []
 
     def walk(node: dict[str, Any], depth: int) -> None:
-        nodes.append({"depth": depth, "node_type": node.get("Node Type"), "relation": node.get("Relation Name"),
-                      "index": node.get("Index Name"), "actual_rows": node.get("Actual Rows"),
-                      "actual_loops": node.get("Actual Loops"), "rows_removed_by_filter":
-                      node.get("Rows Removed by Filter"), "total_time_ms": node.get("Actual Total Time"),
-                      "shared_hit_blocks": node.get("Shared Hit Blocks"),
-                      "shared_read_blocks": node.get("Shared Read Blocks")})
+        nodes.append(
+            {
+                "depth": depth,
+                "node_type": node.get("Node Type"),
+                "relation": node.get("Relation Name"),
+                "index": node.get("Index Name"),
+                "actual_rows": node.get("Actual Rows"),
+                "actual_loops": node.get("Actual Loops"),
+                "rows_removed_by_filter": node.get("Rows Removed by Filter"),
+                "total_time_ms": node.get("Actual Total Time"),
+                "shared_hit_blocks": node.get("Shared Hit Blocks"),
+                "shared_read_blocks": node.get("Shared Read Blocks"),
+            }
+        )
         for child in node.get("Plans", []) or []:
             walk(child, depth + 1)
 
@@ -198,25 +218,62 @@ def summarize_plan(plan_json: Any) -> dict[str, Any]:
     }
 
 
-def _log(log_session: Session | None, principal: Principal, *, query_id: str | None, sql: str,
-         params: dict[str, Any], status: QueryRunStatus, row_count: int, duration_ms: int, source: ExecutionSource,
-         is_adhoc: bool, is_explain: bool, error: str | None, ticket_number: str | None,
-         preview: dict[str, Any]) -> str | None:
+def _log(
+    log_session: Session | None,
+    principal: Principal,
+    *,
+    query_id: str | None,
+    sql: str,
+    params: dict[str, Any],
+    status: QueryRunStatus,
+    row_count: int,
+    duration_ms: int,
+    source: ExecutionSource,
+    is_adhoc: bool,
+    is_explain: bool,
+    error: str | None,
+    ticket_number: str | None,
+    preview: dict[str, Any],
+) -> str | None:
     if log_session is None:
         return None
     ticket_id = None
     if ticket_number:
         ticket_id = log_session.scalar(select(SupportTicket.id).where(SupportTicket.ticket_number == ticket_number))
-    run = SqlQueryRun(run_uid=next_run_number(log_session, "SQLR"), query_id=query_id, is_adhoc=is_adhoc,
-                      is_explain=is_explain, sql_text=sql, parameters=json_safe_dict(params), row_count=row_count,
-                      duration_ms=duration_ms, status=status, error_message=error, executed_by=principal.username,
-                      source=source, executed_at=utcnow(), ticket_id=ticket_id, result_preview=preview)
+    run = SqlQueryRun(
+        run_uid=next_run_number(log_session, "SQLR"),
+        query_id=query_id,
+        is_adhoc=is_adhoc,
+        is_explain=is_explain,
+        sql_text=sql,
+        parameters=json_safe_dict(params),
+        row_count=row_count,
+        duration_ms=duration_ms,
+        status=status,
+        error_message=error,
+        executed_by=principal.username,
+        source=source,
+        executed_at=utcnow(),
+        ticket_id=ticket_id,
+        result_preview=preview,
+    )
     log_session.add(run)
     log_session.flush()
-    record_audit(log_session, actor=principal, action="sqllab.execute", entity_type="sql_query_run",
-                 entity_id=run.run_uid, details={"query_id": query_id, "adhoc": is_adhoc, "explain": is_explain,
-                                                 "status": status.value, "rows": row_count,
-                                                 "source": source.value})
+    record_audit(
+        log_session,
+        actor=principal,
+        action="sqllab.execute",
+        entity_type="sql_query_run",
+        entity_id=run.run_uid,
+        details={
+            "query_id": query_id,
+            "adhoc": is_adhoc,
+            "explain": is_explain,
+            "status": status.value,
+            "rows": row_count,
+            "source": source.value,
+        },
+    )
     return run.run_uid
 
 
@@ -224,10 +281,18 @@ def json_safe_dict(d: dict[str, Any]) -> dict[str, Any]:
     return {k: json_safe(v) for k, v in d.items()}
 
 
-def run_catalog_query(ro_session: Session, log_session: Session | None, principal: Principal, query_id: str,
-                      provided: dict[str, Any] | None = None, *, source: ExecutionSource = ExecutionSource.API,
-                      explain: bool = False, ticket_number: str | None = None,
-                      max_rows: int | None = None) -> QueryResult:
+def run_catalog_query(
+    ro_session: Session,
+    log_session: Session | None,
+    principal: Principal,
+    query_id: str,
+    provided: dict[str, Any] | None = None,
+    *,
+    source: ExecutionSource = ExecutionSource.API,
+    explain: bool = False,
+    ticket_number: str | None = None,
+    max_rows: int | None = None,
+) -> QueryResult:
     query = CATALOG_BY_ID.get(query_id.upper())
     if query is None:
         raise NotFoundError(f"Unknown SQL investigation '{query_id}'")
@@ -243,47 +308,114 @@ def run_catalog_query(ro_session: Session, log_session: Session | None, principa
     try:
         if explain:
             columns, rows, truncated, duration = _fetch(
-                ro_session, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, params, 1, raw=False)
+                ro_session, "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + sql, params, 1, raw=False
+            )
             plan = rows[0][0] if rows else None
-            result = QueryResult(query.id, query.title, ["QUERY PLAN"], [], 0, False, duration, None, sql,
-                                 json_safe_dict(params), plan=plan, plan_summary=summarize_plan(plan) if plan else None)
+            result = QueryResult(
+                query.id,
+                query.title,
+                ["QUERY PLAN"],
+                [],
+                0,
+                False,
+                duration,
+                None,
+                sql,
+                json_safe_dict(params),
+                plan=plan,
+                plan_summary=summarize_plan(plan) if plan else None,
+            )
         else:
             columns, rows, truncated, duration = _fetch(ro_session, sql, params, max_rows, raw=False)
-            result = QueryResult(query.id, query.title, columns, rows, len(rows), truncated, duration, None, sql,
-                                 json_safe_dict(params))
+            result = QueryResult(
+                query.id, query.title, columns, rows, len(rows), truncated, duration, None, sql, json_safe_dict(params)
+            )
     except DBAPIError as exc:
         ro_session.rollback()
         message = str(exc.orig).splitlines()[0][:300] if exc.orig else str(exc)[:300]
-        _log(log_session, principal, query_id=query.id, sql=sql, params=params, status=QueryRunStatus.ERROR,
-             row_count=0, duration_ms=0, source=source, is_adhoc=False, is_explain=explain, error=message,
-             ticket_number=ticket_number, preview={})
+        _log(
+            log_session,
+            principal,
+            query_id=query.id,
+            sql=sql,
+            params=params,
+            status=QueryRunStatus.ERROR,
+            row_count=0,
+            duration_ms=0,
+            source=source,
+            is_adhoc=False,
+            is_explain=explain,
+            error=message,
+            ticket_number=ticket_number,
+            preview={},
+        )
         raise ValidationFailedError(f"Query failed: {message}") from exc
     finally:
         ro_session.rollback()  # end the read-only transaction
-    preview = {"columns": result.columns, "rows": mask_data(result.rows[:PREVIEW_ROWS]),
-               "plan_summary": {k: v for k, v in (result.plan_summary or {}).items() if k != "nodes"}}
-    result.run_uid = _log(log_session, principal, query_id=query.id, sql=sql, params=params,
-                          status=QueryRunStatus.SUCCESS, row_count=result.row_count, duration_ms=result.duration_ms,
-                          source=source, is_adhoc=False, is_explain=explain, error=None, ticket_number=ticket_number,
-                          preview=preview)
+    preview = {
+        "columns": result.columns,
+        "rows": mask_data(result.rows[:PREVIEW_ROWS]),
+        "plan_summary": {k: v for k, v in (result.plan_summary or {}).items() if k != "nodes"},
+    }
+    result.run_uid = _log(
+        log_session,
+        principal,
+        query_id=query.id,
+        sql=sql,
+        params=params,
+        status=QueryRunStatus.SUCCESS,
+        row_count=result.row_count,
+        duration_ms=result.duration_ms,
+        source=source,
+        is_adhoc=False,
+        is_explain=explain,
+        error=None,
+        ticket_number=ticket_number,
+        preview=preview,
+    )
     if result.truncated:
         result.notes.append(f"Result truncated to {max_rows} rows")
     return result
 
 
-def run_adhoc_query(ro_session: Session, log_session: Session | None, principal: Principal, sql: str, *,
-                    source: ExecutionSource = ExecutionSource.UI, ticket_number: str | None = None) -> QueryResult:
+def run_adhoc_query(
+    ro_session: Session,
+    log_session: Session | None,
+    principal: Principal,
+    sql: str,
+    *,
+    source: ExecutionSource = ExecutionSource.UI,
+    ticket_number: str | None = None,
+) -> QueryResult:
     principal.require(Permission.SQLLAB_ADHOC)
     try:
         cleaned, is_explain = validate_adhoc_sql(sql)
     except QueryRejectedError as exc:
         if log_session is not None:
-            _log(log_session, principal, query_id=None, sql=sql[:20000], params={}, status=QueryRunStatus.REJECTED,
-                 row_count=0, duration_ms=0, source=source, is_adhoc=True, is_explain=False, error=exc.message,
-                 ticket_number=ticket_number, preview={})
+            _log(
+                log_session,
+                principal,
+                query_id=None,
+                sql=sql[:20000],
+                params={},
+                status=QueryRunStatus.REJECTED,
+                row_count=0,
+                duration_ms=0,
+                source=source,
+                is_adhoc=True,
+                is_explain=False,
+                error=exc.message,
+                ticket_number=ticket_number,
+                preview={},
+            )
             log_session.commit()
-        record_audit_now(actor=principal, action="sqllab.adhoc.rejected", outcome=AuditOutcome.DENIED,
-                         entity_type="sql", details={"reason": exc.message})
+        record_audit_now(
+            actor=principal,
+            action="sqllab.adhoc.rejected",
+            outcome=AuditOutcome.DENIED,
+            entity_type="sql",
+            details={"reason": exc.message},
+        )
         raise
     max_rows = get_settings().sql_max_rows
     try:
@@ -291,17 +423,42 @@ def run_adhoc_query(ro_session: Session, log_session: Session | None, principal:
     except DBAPIError as exc:
         ro_session.rollback()
         message = str(exc.orig).splitlines()[0][:300] if exc.orig else str(exc)[:300]
-        _log(log_session, principal, query_id=None, sql=cleaned, params={}, status=QueryRunStatus.ERROR,
-             row_count=0, duration_ms=0, source=source, is_adhoc=True, is_explain=is_explain, error=message,
-             ticket_number=ticket_number, preview={})
+        _log(
+            log_session,
+            principal,
+            query_id=None,
+            sql=cleaned,
+            params={},
+            status=QueryRunStatus.ERROR,
+            row_count=0,
+            duration_ms=0,
+            source=source,
+            is_adhoc=True,
+            is_explain=is_explain,
+            error=message,
+            ticket_number=ticket_number,
+            preview={},
+        )
         raise ValidationFailedError(f"Query failed: {message}") from exc
     finally:
         ro_session.rollback()
     result = QueryResult(None, "Ad-hoc query", columns, rows, len(rows), truncated, duration, None, cleaned, {})
-    result.run_uid = _log(log_session, principal, query_id=None, sql=cleaned, params={},
-                          status=QueryRunStatus.SUCCESS, row_count=len(rows), duration_ms=duration, source=source,
-                          is_adhoc=True, is_explain=is_explain, error=None, ticket_number=ticket_number,
-                          preview={"columns": columns, "rows": mask_data(rows[:PREVIEW_ROWS])})
+    result.run_uid = _log(
+        log_session,
+        principal,
+        query_id=None,
+        sql=cleaned,
+        params={},
+        status=QueryRunStatus.SUCCESS,
+        row_count=len(rows),
+        duration_ms=duration,
+        source=source,
+        is_adhoc=True,
+        is_explain=is_explain,
+        error=None,
+        ticket_number=ticket_number,
+        preview={"columns": columns, "rows": mask_data(rows[:PREVIEW_ROWS])},
+    )
     if truncated:
         result.notes.append(f"Result truncated to {max_rows} rows")
     return result

@@ -40,10 +40,18 @@ def _partner_code(session: Session, partner_id: int) -> str:
     return session.get(ManufacturingPartner, partner_id).partner_code
 
 
-def list_dlq(session: Session, principal: Principal, *, status: list[DlqStatus] | None = None,
-             partner_code: str | None = None, error_code: str | None = None, run_uid: str | None = None,
-             category: FailureCategory | None = None, limit: int = 200, offset: int = 0) -> tuple[
-                 list[DeadLetterEvent], int]:
+def list_dlq(
+    session: Session,
+    principal: Principal,
+    *,
+    status: list[DlqStatus] | None = None,
+    partner_code: str | None = None,
+    error_code: str | None = None,
+    run_uid: str | None = None,
+    category: FailureCategory | None = None,
+    limit: int = 200,
+    offset: int = 0,
+) -> tuple[list[DeadLetterEvent], int]:
     principal.require(Permission.PARTNERSYNC_READ)
     stmt = select(DeadLetterEvent)
     conds = []
@@ -52,15 +60,20 @@ def list_dlq(session: Session, principal: Principal, *, status: list[DlqStatus] 
     if status:
         conds.append(DeadLetterEvent.status.in_(status))
     if partner_code:
-        conds.append(DeadLetterEvent.partner_id == select(ManufacturingPartner.id).where(
-            ManufacturingPartner.partner_code == partner_code).scalar_subquery())
+        conds.append(
+            DeadLetterEvent.partner_id
+            == select(ManufacturingPartner.id)
+            .where(ManufacturingPartner.partner_code == partner_code)
+            .scalar_subquery()
+        )
     if error_code:
         conds.append(DeadLetterEvent.error_code == error_code)
     if category:
         conds.append(DeadLetterEvent.failure_category == category)
     if run_uid:
-        conds.append(DeadLetterEvent.run_id == select(IngestionRun.id).where(
-            IngestionRun.run_uid == run_uid).scalar_subquery())
+        conds.append(
+            DeadLetterEvent.run_id == select(IngestionRun.id).where(IngestionRun.run_uid == run_uid).scalar_subquery()
+        )
     if conds:
         stmt = stmt.where(and_(*conds))
     total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
@@ -78,8 +91,14 @@ def get_dlq(session: Session, principal: Principal, dlq_uid: str, *, for_update:
     return ev
 
 
-def reprocess(session: Session, actor: Principal, dlq_uid: str, *, corrected_payload: dict[str, Any] | None = None,
-              note: str | None = None) -> ReprocessResult:
+def reprocess(
+    session: Session,
+    actor: Principal,
+    dlq_uid: str,
+    *,
+    corrected_payload: dict[str, Any] | None = None,
+    note: str | None = None,
+) -> ReprocessResult:
     actor.require(Permission.PARTNERSYNC_REPROCESS)
     ev = get_dlq(session, actor, dlq_uid, for_update=True)
     if ev.status in (DlqStatus.REPROCESSED, DlqStatus.DISCARDED):
@@ -97,16 +116,25 @@ def reprocess(session: Session, actor: Principal, dlq_uid: str, *, corrected_pay
         payload = corrected_payload if corrected_payload is not None else ev.payload
         original_run = session.get(IngestionRun, ev.run_id) if ev.run_id else None
         channel = original_run.channel if original_run else SourceChannel.MANUAL
-        ctx = start_run(session, partner_code=partner_code, record_type=ev.record_type or RecordType.PRODUCTION_EVENT,
-                        channel=channel, source_name=f"dlq-reprocess:{dlq_uid}", triggered_by=actor.username,
-                        actor=actor)
+        ctx = start_run(
+            session,
+            partner_code=partner_code,
+            record_type=ev.record_type or RecordType.PRODUCTION_EVENT,
+            channel=channel,
+            source_name=f"dlq-reprocess:{dlq_uid}",
+            triggered_by=actor.username,
+            actor=actor,
+        )
         ctx.dlq_override = ev
         status = process_raw(ctx, 0, payload)
         outcome = finish_run(ctx, raise_incident=False)
         run_uid = outcome.run_uid
         ok = status in (RecordStatus.ACCEPTED, RecordStatus.DUPLICATE)
-        message = (f"Reprocessed successfully ({status.value.lower()})" if ok
-                   else f"Still failing: {ev.error_code} - {ev.error_message[:300]}")
+        message = (
+            f"Reprocessed successfully ({status.value.lower()})"
+            if ok
+            else f"Still failing: {ev.error_code} - {ev.error_message[:300]}"
+        )
         ev.attempts += 1
         ev.last_attempt_at = now
         if ok and ev.ingestion_record_id:
@@ -118,8 +146,9 @@ def reprocess(session: Session, actor: Principal, dlq_uid: str, *, corrected_pay
         ev.status = DlqStatus.REPROCESSED
         ev.resolved_by = actor.username
         ev.resolved_at = now
-        ev.resolution_note = (note or ("Reprocessed with corrected payload" if corrected_payload else
-                                       "Reprocessed"))[:2000]
+        ev.resolution_note = (note or ("Reprocessed with corrected payload" if corrected_payload else "Reprocessed"))[
+            :2000
+        ]
         ev.next_retry_at = None
     elif ev.is_retryable and ev.attempts < ev.max_attempts:
         ev.status = DlqStatus.RETRY_SCHEDULED
@@ -127,12 +156,21 @@ def reprocess(session: Session, actor: Principal, dlq_uid: str, *, corrected_pay
     else:
         ev.status = DlqStatus.OPEN
         ev.next_retry_at = None
-    record_audit(session, actor=actor, action="partnersync.dlq.reprocess", entity_type="dead_letter",
-                 entity_id=dlq_uid, details={
-                     "success": ok, "corrected_payload": corrected_payload is not None,
-                     "original_payload_sha256": record_hash(ev.payload),
-                     "replayed_payload_sha256": record_hash(corrected_payload) if corrected_payload else None,
-                     "run_uid": run_uid, "note": note})
+    record_audit(
+        session,
+        actor=actor,
+        action="partnersync.dlq.reprocess",
+        entity_type="dead_letter",
+        entity_id=dlq_uid,
+        details={
+            "success": ok,
+            "corrected_payload": corrected_payload is not None,
+            "original_payload_sha256": record_hash(ev.payload),
+            "replayed_payload_sha256": record_hash(corrected_payload) if corrected_payload else None,
+            "run_uid": run_uid,
+            "note": note,
+        },
+    )
     return ReprocessResult(dlq_uid=dlq_uid, success=ok, status=ev.status, message=message, run_uid=run_uid)
 
 
@@ -148,43 +186,90 @@ def discard(session: Session, actor: Principal, dlq_uid: str, reason: str) -> De
     ev.resolved_at = utcnow()
     ev.resolution_note = reason.strip()[:2000]
     ev.next_retry_at = None
-    record_audit(session, actor=actor, action="partnersync.dlq.discard", entity_type="dead_letter",
-                 entity_id=dlq_uid, details={"reason": reason.strip()[:500]})
+    record_audit(
+        session,
+        actor=actor,
+        action="partnersync.dlq.discard",
+        entity_type="dead_letter",
+        entity_id=dlq_uid,
+        details={"reason": reason.strip()[:500]},
+    )
     return ev
 
 
-def bulk_reprocess(session: Session, actor: Principal, *, run_uid: str | None = None, partner_code: str | None = None,
-                   error_code: str | None = None, limit: int = 500) -> dict[str, Any]:
+def bulk_reprocess(
+    session: Session,
+    actor: Principal,
+    *,
+    run_uid: str | None = None,
+    partner_code: str | None = None,
+    error_code: str | None = None,
+    limit: int = 500,
+) -> dict[str, Any]:
     actor.require(Permission.PARTNERSYNC_REPROCESS)
     if not (run_uid or partner_code or error_code):
         raise ValidationFailedError("Bulk reprocessing needs at least one filter (run, partner or error code)")
-    items, _ = list_dlq(session, actor, status=[DlqStatus.OPEN, DlqStatus.RETRY_SCHEDULED], run_uid=run_uid,
-                        partner_code=partner_code, error_code=error_code, limit=limit)
+    items, _ = list_dlq(
+        session,
+        actor,
+        status=[DlqStatus.OPEN, DlqStatus.RETRY_SCHEDULED],
+        run_uid=run_uid,
+        partner_code=partner_code,
+        error_code=error_code,
+        limit=limit,
+    )
     results = [reprocess(session, actor, ev.dlq_uid, note="Bulk reprocess") for ev in reversed(items)]
     ok = sum(1 for r in results if r.success)
-    record_audit(session, actor=actor, action="partnersync.dlq.bulk_reprocess", entity_type="dead_letter",
-                 entity_id=run_uid or partner_code or error_code,
-                 details={"attempted": len(results), "succeeded": ok})
-    return {"attempted": len(results), "succeeded": ok, "still_failing": len(results) - ok,
-            "failures": [r.as_dict() for r in results if not r.success][:50]}
+    record_audit(
+        session,
+        actor=actor,
+        action="partnersync.dlq.bulk_reprocess",
+        entity_type="dead_letter",
+        entity_id=run_uid or partner_code or error_code,
+        details={"attempted": len(results), "succeeded": ok},
+    )
+    return {
+        "attempted": len(results),
+        "succeeded": ok,
+        "still_failing": len(results) - ok,
+        "failures": [r.as_dict() for r in results if not r.success][:50],
+    }
 
 
 def process_due_retries(session: Session, actor: Principal, *, limit: int = 100) -> dict[str, Any]:
     """Retry RETRY_SCHEDULED entries whose ``next_retry_at`` has passed (called by the scheduler)."""
-    due = list(session.scalars(select(DeadLetterEvent).where(
-        DeadLetterEvent.status == DlqStatus.RETRY_SCHEDULED, DeadLetterEvent.next_retry_at <= utcnow()
-    ).order_by(DeadLetterEvent.next_retry_at).limit(limit)))
+    due = list(
+        session.scalars(
+            select(DeadLetterEvent)
+            .where(DeadLetterEvent.status == DlqStatus.RETRY_SCHEDULED, DeadLetterEvent.next_retry_at <= utcnow())
+            .order_by(DeadLetterEvent.next_retry_at)
+            .limit(limit)
+        )
+    )
     results = [reprocess(session, actor, ev.dlq_uid, note="Scheduled retry") for ev in due]
     return {"due": len(due), "succeeded": sum(1 for r in results if r.success)}
 
 
 def dlq_summary(session: Session, principal: Principal) -> list[dict[str, Any]]:
-    stmt = (select(ManufacturingPartner.partner_code, DeadLetterEvent.status, DeadLetterEvent.failure_category,
-                   DeadLetterEvent.error_code, func.count())
-            .join(ManufacturingPartner, ManufacturingPartner.id == DeadLetterEvent.partner_id)
-            .group_by(ManufacturingPartner.partner_code, DeadLetterEvent.status, DeadLetterEvent.failure_category,
-                      DeadLetterEvent.error_code))
+    stmt = (
+        select(
+            ManufacturingPartner.partner_code,
+            DeadLetterEvent.status,
+            DeadLetterEvent.failure_category,
+            DeadLetterEvent.error_code,
+            func.count(),
+        )
+        .join(ManufacturingPartner, ManufacturingPartner.id == DeadLetterEvent.partner_id)
+        .group_by(
+            ManufacturingPartner.partner_code,
+            DeadLetterEvent.status,
+            DeadLetterEvent.failure_category,
+            DeadLetterEvent.error_code,
+        )
+    )
     if principal.partner_scope is not None:
         stmt = stmt.where(DeadLetterEvent.partner_id == principal.partner_scope)
-    return [{"partner": p, "status": s.value, "category": c.value, "error_code": e, "count": n}
-            for p, s, c, e, n in session.execute(stmt)]
+    return [
+        {"partner": p, "status": s.value, "category": c.value, "error_code": e, "count": n}
+        for p, s, c, e, n in session.execute(stmt)
+    ]

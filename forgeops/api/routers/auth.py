@@ -22,13 +22,18 @@ router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), session: Session = Depends(get_db)):
     result = auth_service.login(session, form.username, form.password, client_ip=client_ip(request))
     codes = ser.partner_codes(session)
-    return {"access_token": result.access_token, "token_type": "bearer", "expires_at": result.claims.expires_at,
-            "user": ser.user(result.user, codes)}
+    return {
+        "access_token": result.access_token,
+        "token_type": "bearer",
+        "expires_at": result.claims.expires_at,
+        "user": ser.user(result.user, codes),
+    }
 
 
 @router.post("/logout", summary="Revoke the current token")
-def logout(request: Request, principal: Principal = Depends(get_current_principal),
-           session: Session = Depends(get_db)) -> dict[str, str]:
+def logout(
+    request: Request, principal: Principal = Depends(get_current_principal), session: Session = Depends(get_db)
+) -> dict[str, str]:
     auth_service.logout(session, principal, request.state.token)
     return {"status": "signed_out"}
 

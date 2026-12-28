@@ -131,11 +131,13 @@ STAGE_SEQUENCE: dict[EventType, int] = {
     EventType.PACKAGING: 7,
     EventType.SCRAP: 99,
 }
-PRODUCTION_STAGES: list[EventType] = [e for e, _ in sorted(STAGE_SEQUENCE.items(), key=lambda kv: kv[1]) if e != EventType.SCRAP]
+PRODUCTION_STAGES: list[EventType] = [
+    e for e, _ in sorted(STAGE_SEQUENCE.items(), key=lambda kv: kv[1]) if e != EventType.SCRAP
+]
 
 
 class EventResult(StrEnum):
-    PASS = "PASS"
+    PASS = "PASS"  # noqa: S105 - test outcome value, not a password
     FAIL = "FAIL"
 
 

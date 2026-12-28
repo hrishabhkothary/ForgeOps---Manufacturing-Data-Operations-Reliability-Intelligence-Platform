@@ -135,8 +135,13 @@ class Settings(BaseSettings):
     def configuration_problems(self) -> list[str]:
         """Return human-readable configuration problems (empty list = OK)."""
         problems: list[str] = []
-        for name in ("db_owner_password", "db_app_password", "db_readonly_password", "jwt_secret",
-                     "partner_master_secret"):
+        for name in (
+            "db_owner_password",
+            "db_app_password",
+            "db_readonly_password",
+            "jwt_secret",
+            "partner_master_secret",
+        ):
             value = getattr(self, name).get_secret_value()
             if not value or value == PLACEHOLDER:
                 problems.append(f"FORGEOPS_{name.upper()} is not set (run: python -m forgeops.cli init-env)")

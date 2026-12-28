@@ -9,8 +9,10 @@ from forgeops.ui.components import call, header, is_admin
 
 
 def render() -> None:
-    header("Knowledge Base", "Operational runbooks and SOPs (PostgreSQL full-text search). ResolveIQ searches the "
-                             "same articles.")
+    header(
+        "Knowledge Base",
+        "Operational runbooks and SOPs (PostgreSQL full-text search). ResolveIQ searches the same articles.",
+    )
     c = st.columns([3, 1, 1])
     query = c[0].text_input("Search", placeholder="e.g. schema change, duplicate serial, reprocess dead letter")
     data = call(lambda: api.get("/api/v1/kb/articles", q=query or None, limit=50)) or {"items": [], "categories": []}
@@ -26,8 +28,9 @@ def render() -> None:
     left, right = st.columns([1, 2])
     with left:
         labels = {a["slug"]: f"{a['title']}  \n{a['category']}" for a in items}
-        slug = st.radio("Articles", list(labels), format_func=lambda s: labels[s].split("  \n")[0],
-                        label_visibility="collapsed")
+        slug = st.radio(
+            "Articles", list(labels), format_func=lambda s: labels[s].split("  \n")[0], label_visibility="collapsed"
+        )
         for a in items:
             if a["slug"] == slug and a.get("snippet") and query:
                 st.caption(a["snippet"])

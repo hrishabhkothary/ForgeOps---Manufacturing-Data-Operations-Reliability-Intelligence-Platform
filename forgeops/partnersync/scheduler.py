@@ -23,8 +23,13 @@ from forgeops.security.rbac import Principal
 
 log = logging.getLogger(__name__)
 
-SCHEDULER_PRINCIPAL = Principal(user_id=None, username="scheduler", full_name="Batch Scheduler",
-                                role=Role.TECHNICAL_ANALYST, source=AuditSource.SYSTEM)
+SCHEDULER_PRINCIPAL = Principal(
+    user_id=None,
+    username="scheduler",
+    full_name="Batch Scheduler",
+    role=Role.TECHNICAL_ANALYST,
+    source=AuditSource.SYSTEM,
+)
 
 
 def _move(path: Path, folder: str) -> Path:
@@ -55,13 +60,13 @@ def scan_drop_folder(base: Path | None = None) -> list[dict[str, Any]]:
                     outcome = ingest_file(session, SCHEDULER_PRINCIPAL, partner_code, path.name, path.read_bytes())
                     session.commit()
                 moved = _move(path, "processed")
-                results.append({"file": path.name, "partner": partner_code, "moved_to": str(moved),
-                                **outcome.as_dict()})
+                results.append(
+                    {"file": path.name, "partner": partner_code, "moved_to": str(moved), **outcome.as_dict()}
+                )
             except (ForgeOpsError, OSError, ValueError) as exc:
                 log.warning("Batch file %s failed: %s", path, exc)
                 moved = _move(path, "failed")
-                results.append({"file": path.name, "partner": partner_code, "error": str(exc),
-                                "moved_to": str(moved)})
+                results.append({"file": path.name, "partner": partner_code, "error": str(exc), "moved_to": str(moved)})
     return results
 
 

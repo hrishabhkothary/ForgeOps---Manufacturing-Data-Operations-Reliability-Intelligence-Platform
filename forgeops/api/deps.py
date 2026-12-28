@@ -33,8 +33,9 @@ def client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-def get_current_principal(request: Request, token: str | None = Depends(oauth2_scheme),
-                          session: Session = Depends(get_db)) -> Principal:
+def get_current_principal(
+    request: Request, token: str | None = Depends(oauth2_scheme), session: Session = Depends(get_db)
+) -> Principal:
     if not token:
         raise AuthenticationError("Not authenticated - sign in to obtain a bearer token")
     source = AuditSource.UI if request.headers.get(UI_CLIENT_HEADER) == "streamlit-ui" else AuditSource.API
@@ -47,13 +48,19 @@ def get_current_principal(request: Request, token: str | None = Depends(oauth2_s
 def require(permission: Permission) -> Callable[..., Principal]:
     def dependency(request: Request, principal: Principal = Depends(get_current_principal)) -> Principal:
         if not principal.can(permission):
-            record_audit_now(actor=principal, action="authz.denied", outcome=AuditOutcome.DENIED,
-                             entity_type="endpoint", entity_id=request.url.path[:80],
-                             details={"permission": permission.value, "method": request.method},
-                             client_ip=client_ip(request))
+            record_audit_now(
+                actor=principal,
+                action="authz.denied",
+                outcome=AuditOutcome.DENIED,
+                entity_type="endpoint",
+                entity_id=request.url.path[:80],
+                details={"permission": permission.value, "method": request.method},
+                client_ip=client_ip(request),
+            )
             raise PermissionDeniedError(
                 f"Your role ({principal.role.value}) is not allowed to perform this action",
-                details={"required_permission": permission.value})
+                details={"required_permission": permission.value},
+            )
         return principal
 
     return dependency

@@ -36,7 +36,9 @@ def cmd_init_env(_: argparse.Namespace) -> int:
     if result.created:
         print(f"Created {result.path} with generated secrets for: {', '.join(result.generated_keys)}")
     elif result.generated_keys or result.added_keys:
-        print(f"Updated {result.path}. Generated: {result.generated_keys or '-'}; added keys: {result.added_keys or '-'}")
+        print(
+            f"Updated {result.path}. Generated: {result.generated_keys or '-'}; added keys: {result.added_keys or '-'}"
+        )
     else:
         print(f"{result.path} already complete - nothing changed.")
     return 0
@@ -112,7 +114,7 @@ def cmd_reset_db(args: argparse.Namespace) -> int:
 
     expected = f"RESET {get_settings().db_name}"
     if args.confirm != expected:
-        print(f"Refusing to reset. Re-run with: --confirm \"{expected}\"", file=sys.stderr)
+        print(f'Refusing to reset. Re-run with: --confirm "{expected}"', file=sys.stderr)
         return 2
     reset_schema()
     print("Schema dropped and re-created at head. Run 'seed' to load demo data again.")
@@ -152,7 +154,9 @@ def _add_scheduler_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--interval", type=int, default=None, help="Polling interval in seconds")
 
 
-@command("batch-ingest", "Scheduled batch ingestion: process partner files in the inbound drop folder", _add_scheduler_args)
+@command(
+    "batch-ingest", "Scheduled batch ingestion: process partner files in the inbound drop folder", _add_scheduler_args
+)
 def cmd_batch_ingest(args: argparse.Namespace) -> int:
     from forgeops.partnersync.scheduler import run_scheduler
 
@@ -172,7 +176,11 @@ def _add_partner_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--partner", required=True, help="Partner code, e.g. NDS")
 
 
-@command("partner-credentials", "Show the derived webhook secret / API key for a partner (local admin use)", _add_partner_args)
+@command(
+    "partner-credentials",
+    "Show the derived webhook secret / API key for a partner (local admin use)",
+    _add_partner_args,
+)
 def cmd_partner_credentials(args: argparse.Namespace) -> int:
     from forgeops.partnersync.credentials import partner_api_key, webhook_secret
 

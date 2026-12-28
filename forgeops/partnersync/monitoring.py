@@ -67,8 +67,10 @@ def classify_health(h: HealthInputs) -> HealthStatus:
     if h.p95_latency_ms is not None and h.p95_latency_ms > 2000:
         raise_to("DEGRADED", f"p95 latency {h.p95_latency_ms:.0f} ms (> 2000 ms)")
     if h.lag_p95_minutes is not None and h.lag_p95_minutes > h.expected_latency_minutes:
-        raise_to("DEGRADED", f"p95 data-arrival delay {h.lag_p95_minutes:.0f} min exceeds the "
-                             f"{h.expected_latency_minutes} min SLA")
+        raise_to(
+            "DEGRADED",
+            f"p95 data-arrival delay {h.lag_p95_minutes:.0f} min exceeds the {h.expected_latency_minutes} min SLA",
+        )
     if h.open_drift:
         raise_to("DEGRADED", f"{h.open_drift} open schema-drift issue(s)")
     if h.new_dlq:
@@ -150,8 +152,9 @@ SELECT i.id, i.integration_code, i.name, i.method, i.direction, i.status AS conf
 """).bindparams()
 
 
-def integration_health(session: Session, *, window_hours: int = 72, partner_id: int | None = None,
-                       now: datetime | None = None) -> list[dict[str, Any]]:
+def integration_health(
+    session: Session, *, window_hours: int = 72, partner_id: int | None = None, now: datetime | None = None
+) -> list[dict[str, Any]]:
     now = now or utcnow()
     since = now - timedelta(hours=window_hours)
     rows = session.execute(HEALTH_SQL.bindparams(), {"now": now, "since": since, "partner_id": partner_id}).mappings()
@@ -159,28 +162,41 @@ def integration_health(session: Session, *, window_hours: int = 72, partner_id: 
     for r in rows:
         last_ok = max((t for t in (r["last_success_at"], r["last_success_run_at"]) if t is not None), default=None)
         inputs = HealthInputs(
-            requests_1h=r["requests_1h"], errors_1h=r["errors_1h"], requests_window=r["requests_window"],
-            errors_window=r["errors_window"], p95_latency_ms=r["p95_ms"],
+            requests_1h=r["requests_1h"],
+            errors_1h=r["errors_1h"],
+            requests_window=r["requests_window"],
+            errors_window=r["errors_window"],
+            p95_latency_ms=r["p95_ms"],
             minutes_since_success=(now - last_ok).total_seconds() / 60 if last_ok else None,
             expected_frequency_minutes=r["expected_frequency_minutes"],
             lag_p95_minutes=float(r["lag_p95_min"]) if r["lag_p95_min"] is not None else None,
-            expected_latency_minutes=r["expected_latency_minutes"], open_drift=r["open_drift"],
-            new_dlq=r["new_dlq"])
+            expected_latency_minutes=r["expected_latency_minutes"],
+            open_drift=r["open_drift"],
+            new_dlq=r["new_dlq"],
+        )
         health = classify_health(inputs)
         item = dict(r)
-        item.update({
-            "health": health.status, "health_reasons": health.reasons, "window_hours": window_hours,
-            "error_rate_pct": round(100 * r["errors_window"] / r["requests_window"], 2) if r["requests_window"] else None,
-            "availability_pct": round(100 * r["success_window"] / r["requests_window"], 2)
-            if r["requests_window"] else None,
-            "last_success": last_ok,
-        })
+        item.update(
+            {
+                "health": health.status,
+                "health_reasons": health.reasons,
+                "window_hours": window_hours,
+                "error_rate_pct": round(100 * r["errors_window"] / r["requests_window"], 2)
+                if r["requests_window"]
+                else None,
+                "availability_pct": round(100 * r["success_window"] / r["requests_window"], 2)
+                if r["requests_window"]
+                else None,
+                "last_success": last_ok,
+            }
+        )
         out.append(item)
     return out
 
 
-def request_timeseries(session: Session, integration_id: int, *, hours: int = 72, bucket_minutes: int = 60,
-                       now: datetime | None = None) -> list[dict[str, Any]]:
+def request_timeseries(
+    session: Session, integration_id: int, *, hours: int = 72, bucket_minutes: int = 60, now: datetime | None = None
+) -> list[dict[str, Any]]:
     now = now or utcnow()
     sql = text("""
         SELECT date_bin(make_interval(mins => :bucket), requested_at, timestamptz '2000-01-01') AS bucket,
@@ -194,24 +210,31 @@ def request_timeseries(session: Session, integration_id: int, *, hours: int = 72
           FROM api_request_logs
          WHERE integration_id = :iid AND requested_at >= :since
          GROUP BY 1 ORDER BY 1""")
-    return [dict(r) for r in session.execute(sql, {"bucket": bucket_minutes, "iid": integration_id,
-                                                   "since": now - timedelta(hours=hours)}).mappings()]
+    return [
+        dict(r)
+        for r in session.execute(
+            sql, {"bucket": bucket_minutes, "iid": integration_id, "since": now - timedelta(hours=hours)}
+        ).mappings()
+    ]
 
 
-def status_code_breakdown(session: Session, integration_id: int | None, *, hours: int = 72,
-                          now: datetime | None = None) -> list[dict[str, Any]]:
+def status_code_breakdown(
+    session: Session, integration_id: int | None, *, hours: int = 72, now: datetime | None = None
+) -> list[dict[str, Any]]:
     now = now or utcnow()
     sql = text("""
         SELECT coalesce(status_code::text, 'no response') AS status_code, outcome, count(*) AS requests
           FROM api_request_logs
          WHERE requested_at >= :since AND (CAST(:iid AS integer) IS NULL OR integration_id = :iid)
          GROUP BY 1, 2 ORDER BY 3 DESC""")
-    return [dict(r) for r in session.execute(sql, {"iid": integration_id,
-                                                   "since": now - timedelta(hours=hours)}).mappings()]
+    return [
+        dict(r) for r in session.execute(sql, {"iid": integration_id, "since": now - timedelta(hours=hours)}).mappings()
+    ]
 
 
-def recent_runs(session: Session, *, partner_id: int | None = None, limit: int = 100,
-                status: str | None = None) -> list[dict[str, Any]]:
+def recent_runs(
+    session: Session, *, partner_id: int | None = None, limit: int = 100, status: str | None = None
+) -> list[dict[str, Any]]:
     sql = text("""
         SELECT r.run_uid, p.partner_code, i.integration_code, r.channel, r.record_type, r.source_name, r.status,
                r.schema_version, r.records_received, r.records_accepted, r.records_rejected, r.records_duplicate,

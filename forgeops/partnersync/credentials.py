@@ -27,7 +27,7 @@ DEFAULT_TOLERANCE_SECONDS = 300
 
 def _master() -> bytes:
     secret = get_settings().partner_master_secret.get_secret_value()
-    if not secret or secret == "<generated>":
+    if not secret or secret == "<generated>":  # noqa: S105 - detects the unfilled .env placeholder
         raise RuntimeError("FORGEOPS_PARTNER_MASTER_SECRET is not configured")
     return secret.encode()
 
@@ -53,8 +53,14 @@ def sign_webhook(partner_code: str, body: bytes, timestamp: int | None = None) -
     return f"t={ts},v1={mac}"
 
 
-def verify_webhook_signature(partner_code: str, body: bytes, header: str | None, *, now: float | None = None,
-                             tolerance: int = DEFAULT_TOLERANCE_SECONDS) -> None:
+def verify_webhook_signature(
+    partner_code: str,
+    body: bytes,
+    header: str | None,
+    *,
+    now: float | None = None,
+    tolerance: int = DEFAULT_TOLERANCE_SECONDS,
+) -> None:
     if not header:
         raise AuthenticationError("Missing webhook signature", code="signature_missing")
     try:
@@ -65,8 +71,9 @@ def verify_webhook_signature(partner_code: str, body: bytes, header: str | None,
         raise AuthenticationError("Malformed webhook signature header", code="signature_malformed") from exc
     current = now if now is not None else time.time()
     if abs(current - ts) > tolerance:
-        raise AuthenticationError("Webhook signature timestamp outside tolerance (possible replay)",
-                                  code="signature_expired")
+        raise AuthenticationError(
+            "Webhook signature timestamp outside tolerance (possible replay)", code="signature_expired"
+        )
     expected = hmac.new(webhook_secret(partner_code).encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, presented):
         raise AuthenticationError("Invalid webhook signature", code="signature_invalid")

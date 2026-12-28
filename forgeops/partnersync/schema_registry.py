@@ -41,21 +41,45 @@ class FieldSpec(BaseModel):
 CANONICAL_FIELDS: dict[RecordType, dict[str, bool]] = {
     # canonical field -> required
     RecordType.PRODUCTION_EVENT: {
-        "event_uid": True, "partner_code": True, "facility_code": True, "line_code": True,
-        "work_order_number": True, "batch_number": True, "serial_number": True, "sku": True, "stage": True,
-        "result": True, "event_timestamp": True, "station_code": True, "firmware_version": False,
+        "event_uid": True,
+        "partner_code": True,
+        "facility_code": True,
+        "line_code": True,
+        "work_order_number": True,
+        "batch_number": True,
+        "serial_number": True,
+        "sku": True,
+        "stage": True,
+        "result": True,
+        "event_timestamp": True,
+        "station_code": True,
+        "firmware_version": False,
     },
     RecordType.PRODUCTION_SUMMARY: {
-        "partner_code": True, "facility_code": True, "line_code": True, "work_order_number": True,
-        "production_date": True, "shift": False, "completed_qty": True, "scrap_qty": False,
+        "partner_code": True,
+        "facility_code": True,
+        "line_code": True,
+        "work_order_number": True,
+        "production_date": True,
+        "shift": False,
+        "completed_qty": True,
+        "scrap_qty": False,
     },
     RecordType.SERIAL_MANIFEST: {
-        "partner_code": True, "work_order_number": True, "batch_number": True, "serial_number": True,
+        "partner_code": True,
+        "work_order_number": True,
+        "batch_number": True,
+        "serial_number": True,
         "reported_at": True,
     },
     RecordType.SHIPMENT_NOTICE: {
-        "partner_code": True, "facility_code": True, "shipment_number": True, "destination_code": True,
-        "carrier": True, "dispatched_at": True, "lines": True,
+        "partner_code": True,
+        "facility_code": True,
+        "shipment_number": True,
+        "destination_code": True,
+        "carrier": True,
+        "dispatched_at": True,
+        "lines": True,
     },
 }
 # Canonical fields that identify a record for idempotency.
@@ -125,8 +149,14 @@ def load_schemas(session: Session, partner_code: str, record_type: RecordType) -
         .order_by(IntegrationSchema.created_at.desc())
     ).all()
     return [
-        SchemaVersion(id=s.id, partner_code=code, record_type=s.record_type, version=s.version, status=s.status,
-                      fields=[FieldSpec.model_validate(f) for f in s.fields])
+        SchemaVersion(
+            id=s.id,
+            partner_code=code,
+            record_type=s.record_type,
+            version=s.version,
+            status=s.status,
+            fields=[FieldSpec.model_validate(f) for f in s.fields],
+        )
         for s, code in rows
     ]
 
@@ -197,8 +227,11 @@ def convert_value(spec: FieldSpec, value: Any, record: dict[str, Any]) -> tuple[
                     if not isinstance(item, dict):
                         raise ValueError("list item is not an object")
                     mapped = {spec.item_map.get(k, k): v for k, v in item.items()}
-                    if "quantity" in mapped and isinstance(mapped["quantity"], str) and _INT_RE.match(
-                            mapped["quantity"]):
+                    if (
+                        "quantity" in mapped
+                        and isinstance(mapped["quantity"], str)
+                        and _INT_RE.match(mapped["quantity"])
+                    ):
                         mapped["quantity"] = int(float(mapped["quantity"]))
                     items.append(mapped)
                 return items, None
@@ -217,8 +250,9 @@ def convert_value(spec: FieldSpec, value: Any, record: dict[str, Any]) -> tuple[
                 if spec.tz_field:
                     tz = _parse_offset(str(record.get(spec.tz_field, "")))
                 if tz is None:
-                    return None, RecordError("FORMAT_MISMATCH", spec.name,
-                                             "Timestamp has no timezone/UTC offset", observed)
+                    return None, RecordError(
+                        "FORMAT_MISMATCH", spec.name, "Timestamp has no timezone/UTC offset", observed
+                    )
                 dt = dt.replace(tzinfo=tz)
             return dt.astimezone(UTC), None
     except (ValueError, TypeError):
@@ -228,8 +262,9 @@ def convert_value(spec: FieldSpec, value: Any, record: dict[str, Any]) -> tuple[
     return value, None  # pragma: no cover
 
 
-def map_record(schema: SchemaVersion, record: dict[str, Any], *, context: dict[str, Any]) -> tuple[
-        dict[str, Any] | None, list[RecordError]]:
+def map_record(
+    schema: SchemaVersion, record: dict[str, Any], *, context: dict[str, Any]
+) -> tuple[dict[str, Any] | None, list[RecordError]]:
     """Validate a raw partner record against ``schema`` and map it to canonical fields."""
     errors: list[RecordError] = []
     canonical: dict[str, Any] = {}
@@ -254,16 +289,25 @@ def map_record(schema: SchemaVersion, record: dict[str, Any], *, context: dict[s
     expected_partner = context.get("partner_code")
     if "partner_code" in canonical:
         if expected_partner and canonical["partner_code"] != expected_partner:
-            errors.append(RecordError("PARTNER_MISMATCH", "partner_code",
-                                      f"Record claims partner '{canonical['partner_code']}' but arrived on the "
-                                      f"'{expected_partner}' integration", str(canonical["partner_code"])))
+            errors.append(
+                RecordError(
+                    "PARTNER_MISMATCH",
+                    "partner_code",
+                    f"Record claims partner '{canonical['partner_code']}' but arrived on the "
+                    f"'{expected_partner}' integration",
+                    str(canonical["partner_code"]),
+                )
+            )
     elif not any(s.maps_to == "partner_code" for s in schema.fields):
         canonical["partner_code"] = expected_partner
 
     required = CANONICAL_FIELDS[schema.record_type]
     for name, is_required in required.items():
-        if is_required and name not in canonical and not any(e.field and _maps(schema, e.field) == name
-                                                              for e in errors):
+        if (
+            is_required
+            and name not in canonical
+            and not any(e.field and _maps(schema, e.field) == name for e in errors)
+        ):
             errors.append(RecordError("MISSING_REQUIRED_FIELD", name, f"Canonical field '{name}' could not be mapped"))
     return (None if errors else canonical), errors
 
@@ -290,9 +334,17 @@ def detect_drift(expected: SchemaVersion, records: list[Any], *, rename_threshol
     dict_records = [(i, r) for i, r in enumerate(records) if isinstance(r, dict)]
     malformed = [i for i, r in enumerate(records) if not isinstance(r, dict)]
     if malformed:
-        issues.append(DriftIssue(DriftType.MALFORMED_PAYLOAD, "<record>", "JSON object", "non-object value",
-                                 len(malformed), malformed[:5],
-                                 message=f"{len(malformed)} record(s) are not JSON objects and cannot be parsed."))
+        issues.append(
+            DriftIssue(
+                DriftType.MALFORMED_PAYLOAD,
+                "<record>",
+                "JSON object",
+                "non-object value",
+                len(malformed),
+                malformed[:5],
+                message=f"{len(malformed)} record(s) are not JSON objects and cannot be parsed.",
+            )
+        )
     if not dict_records:
         return issues
     total = len(dict_records)
@@ -309,30 +361,54 @@ def detect_drift(expected: SchemaVersion, records: list[Any], *, rename_threshol
     for spec in missing:
         present = set(presence.get(spec.name, []))
         absent = [idx for idx, _ in dict_records if idx not in present]
-        candidates = sorted(((similarity(spec.name, u), u) for u in unexpected if u not in used_unexpected),
-                            reverse=True)
+        candidates = sorted(
+            ((similarity(spec.name, u), u) for u in unexpected if u not in used_unexpected), reverse=True
+        )
         if candidates and candidates[0][0] >= rename_threshold:
             score, new_name = candidates[0]
             used_unexpected.add(new_name)
-            issues.append(DriftIssue(
-                DriftType.POSSIBLE_RENAME, spec.name, spec.name, new_name, len(absent), absent[:5],
-                suggested_mapping=f"{new_name} -> {spec.maps_to} (was {spec.name})"[:80],
-                message=(f"Required field '{spec.name}' is missing in {len(absent)}/{total} records while a new field "
-                         f"'{new_name}' appeared (name similarity {score:.2f}). Likely a rename by the partner."),
-            ))
+            issues.append(
+                DriftIssue(
+                    DriftType.POSSIBLE_RENAME,
+                    spec.name,
+                    spec.name,
+                    new_name,
+                    len(absent),
+                    absent[:5],
+                    suggested_mapping=f"{new_name} -> {spec.maps_to} (was {spec.name})"[:80],
+                    message=(
+                        f"Required field '{spec.name}' is missing in {len(absent)}/{total} records while a new field "
+                        f"'{new_name}' appeared (name similarity {score:.2f}). Likely a rename by the partner."
+                    ),
+                )
+            )
         else:
-            issues.append(DriftIssue(
-                DriftType.MISSING_REQUIRED_FIELD, spec.name, f"{spec.type} (required)", None, len(absent), absent[:5],
-                message=f"Required field '{spec.name}' is missing in {len(absent)}/{total} records.",
-            ))
+            issues.append(
+                DriftIssue(
+                    DriftType.MISSING_REQUIRED_FIELD,
+                    spec.name,
+                    f"{spec.type} (required)",
+                    None,
+                    len(absent),
+                    absent[:5],
+                    message=f"Required field '{spec.name}' is missing in {len(absent)}/{total} records.",
+                )
+            )
     for name in unexpected:
         if name in used_unexpected:
             continue
         idxs = presence[name]
-        issues.append(DriftIssue(
-            DriftType.UNEXPECTED_FIELD, name, None, _sample(dict_records, name), len(idxs), idxs[:5],
-            message=f"Field '{name}' is not part of schema v{expected.version} ({len(idxs)} records).",
-        ))
+        issues.append(
+            DriftIssue(
+                DriftType.UNEXPECTED_FIELD,
+                name,
+                None,
+                _sample(dict_records, name),
+                len(idxs),
+                idxs[:5],
+                message=f"Field '{name}' is not part of schema v{expected.version} ({len(idxs)} records).",
+            )
+        )
     # Type / format drift on fields that are present in most records.
     for spec in expected.fields:
         idxs = presence.get(spec.name, [])
@@ -347,13 +423,21 @@ def detect_drift(expected: SchemaVersion, records: list[Any], *, rename_threshol
                 sample = sample or err.observed
         if failures and len(failures) / len(idxs) >= 0.5:
             dtype = DriftType.FORMAT_MISMATCH if spec.type in ("datetime", "date") else DriftType.TYPE_MISMATCH
-            expected_desc = spec.format or ("ISO-8601 with UTC offset" if spec.type in ("datetime", "date")
-                                            else spec.type)
-            issues.append(DriftIssue(
-                dtype, spec.name, expected_desc, sample, len(failures), failures[:5],
-                message=f"Field '{spec.name}' does not match the expected {spec.type} format ({expected_desc}) in "
-                        f"{len(failures)}/{len(idxs)} records, e.g. '{sample}'.",
-            ))
+            expected_desc = spec.format or (
+                "ISO-8601 with UTC offset" if spec.type in ("datetime", "date") else spec.type
+            )
+            issues.append(
+                DriftIssue(
+                    dtype,
+                    spec.name,
+                    expected_desc,
+                    sample,
+                    len(failures),
+                    failures[:5],
+                    message=f"Field '{spec.name}' does not match the expected {spec.type} format ({expected_desc}) in "
+                    f"{len(failures)}/{len(idxs)} records, e.g. '{sample}'.",
+                )
+            )
     return issues
 
 
@@ -369,7 +453,9 @@ def drift_summary_message(issues: list[DriftIssue], partner_code: str, record_ty
         return ""
     lines = [f"Schema drift detected for {partner_code} {record_type.value} (expected schema v{version}):"]
     lines += [f"- {i.message}" for i in issues]
-    lines.append("Affected records were quarantined in the dead-letter queue; nothing was written to production "
-                 "tables. Next steps: confirm the change with the partner, register and approve a new schema "
-                 "version (or ask the partner to revert), then reprocess the dead-letter items.")
+    lines.append(
+        "Affected records were quarantined in the dead-letter queue; nothing was written to production "
+        "tables. Next steps: confirm the change with the partner, register and approve a new schema "
+        "version (or ask the partner to revert), then reprocess the dead-letter items."
+    )
     return "\n".join(lines)

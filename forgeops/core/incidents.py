@@ -87,13 +87,29 @@ def _policy(session: Session, severity: Severity) -> SlaPolicy:
     return policy
 
 
-def _activity(session: Session, ticket: SupportTicket, actor: Principal, activity_type: ActivityType, *,
-              from_value: str | None = None, to_value: str | None = None, note: str | None = None,
-              is_internal: bool = True, details: dict[str, Any] | None = None) -> TicketActivity:
+def _activity(
+    session: Session,
+    ticket: SupportTicket,
+    actor: Principal,
+    activity_type: ActivityType,
+    *,
+    from_value: str | None = None,
+    to_value: str | None = None,
+    note: str | None = None,
+    is_internal: bool = True,
+    details: dict[str, Any] | None = None,
+) -> TicketActivity:
     act = TicketActivity(
-        ticket_id=ticket.id, activity_type=activity_type, from_value=from_value, to_value=to_value, note=note,
-        is_internal=is_internal, actor_user_id=actor.user_id, actor_name=actor.full_name,
-        created_at=utcnow(), details=details or {},
+        ticket_id=ticket.id,
+        activity_type=activity_type,
+        from_value=from_value,
+        to_value=to_value,
+        note=note,
+        is_internal=is_internal,
+        actor_user_id=actor.user_id,
+        actor_name=actor.full_name,
+        created_at=utcnow(),
+        details=details or {},
     )
     session.add(act)
     return act
@@ -115,10 +131,16 @@ def _scope(stmt: Select, principal: Principal) -> Select:
     return stmt
 
 
-def get_ticket(session: Session, ticket_number: str, principal: Principal, *, for_update: bool = False) -> SupportTicket:
+def get_ticket(
+    session: Session, ticket_number: str, principal: Principal, *, for_update: bool = False
+) -> SupportTicket:
     stmt = select(SupportTicket).where(SupportTicket.ticket_number == ticket_number.strip().upper())
-    stmt = stmt.options(selectinload(SupportTicket.activities), selectinload(SupportTicket.evidence),
-                        selectinload(SupportTicket.incident), selectinload(SupportTicket.sla_policy))
+    stmt = stmt.options(
+        selectinload(SupportTicket.activities),
+        selectinload(SupportTicket.evidence),
+        selectinload(SupportTicket.incident),
+        selectinload(SupportTicket.sla_policy),
+    )
     if for_update:
         stmt = stmt.with_for_update(of=SupportTicket)
     ticket = session.scalar(_scope(stmt, principal))
@@ -209,33 +231,72 @@ def create_ticket(
     assignee = resolve_user(session, assignee_username) if assignee_username else None
     ticket = SupportTicket(
         ticket_number=next_ticket_number(session, ticket_type),
-        ticket_type=ticket_type, title=title.strip(), description=description.strip(), category=category,
-        severity=severity, priority=priority or sla.SEVERITY_TO_PRIORITY[severity],
-        status=TicketStatus.ASSIGNED if assignee else TicketStatus.NEW, source=source,
-        partner_id=partner_id, facility_id=facility_id, production_line_id=line_id,
-        reporter_name=reporter_name or actor.full_name, reporter_user_id=actor.user_id,
-        assignee_user_id=assignee.id if assignee else None, sla_policy_id=policy.id,
-        response_due_at=response_due, resolution_due_at=resolution_due, recurrence_key=recurrence_key,
-        created_by=actor.username, created_at=now, updated_at=now,
+        ticket_type=ticket_type,
+        title=title.strip(),
+        description=description.strip(),
+        category=category,
+        severity=severity,
+        priority=priority or sla.SEVERITY_TO_PRIORITY[severity],
+        status=TicketStatus.ASSIGNED if assignee else TicketStatus.NEW,
+        source=source,
+        partner_id=partner_id,
+        facility_id=facility_id,
+        production_line_id=line_id,
+        reporter_name=reporter_name or actor.full_name,
+        reporter_user_id=actor.user_id,
+        assignee_user_id=assignee.id if assignee else None,
+        sla_policy_id=policy.id,
+        response_due_at=response_due,
+        resolution_due_at=resolution_due,
+        recurrence_key=recurrence_key,
+        created_by=actor.username,
+        created_at=now,
+        updated_at=now,
     )
     session.add(ticket)
     session.flush()
     if ticket_type == TicketType.INCIDENT:
         info = incident or IncidentInfo(impact_summary=description[:500])
-        session.add(IncidentDetail(
-            ticket_id=ticket.id, impact_summary=info.impact_summary, business_impact=info.business_impact,
-            affected_records=info.affected_records, affected_units=info.affected_units,
-            impact_started_at=info.impact_started_at, impact_ended_at=info.impact_ended_at,
-            detection_method=info.detection_method, affected_systems=info.affected_systems or [],
-        ))
-    _activity(session, ticket, actor, ActivityType.CREATED, to_value=ticket.status.value,
-              note=f"Ticket created via {source.value}", is_internal=False)
+        session.add(
+            IncidentDetail(
+                ticket_id=ticket.id,
+                impact_summary=info.impact_summary,
+                business_impact=info.business_impact,
+                affected_records=info.affected_records,
+                affected_units=info.affected_units,
+                impact_started_at=info.impact_started_at,
+                impact_ended_at=info.impact_ended_at,
+                detection_method=info.detection_method,
+                affected_systems=info.affected_systems or [],
+            )
+        )
+    _activity(
+        session,
+        ticket,
+        actor,
+        ActivityType.CREATED,
+        to_value=ticket.status.value,
+        note=f"Ticket created via {source.value}",
+        is_internal=False,
+    )
     if assignee:
-        _activity(session, ticket, actor, ActivityType.ASSIGNMENT, to_value=assignee.username,
-                  note=f"Assigned to {assignee.full_name}")
+        _activity(
+            session,
+            ticket,
+            actor,
+            ActivityType.ASSIGNMENT,
+            to_value=assignee.username,
+            note=f"Assigned to {assignee.full_name}",
+        )
         _mark_first_response(ticket, actor)
-    record_audit(session, actor=actor, action="ticket.create", entity_type="ticket", entity_id=ticket.ticket_number,
-                 details={"severity": severity.value, "category": category.value, "source": source.value})
+    record_audit(
+        session,
+        actor=actor,
+        action="ticket.create",
+        entity_type="ticket",
+        entity_id=ticket.ticket_number,
+        details={"severity": severity.value, "category": category.value, "source": source.value},
+    )
     return ticket
 
 
@@ -262,15 +323,28 @@ def update_fields(session: Session, actor: Principal, ticket_number: str, **fiel
         )
     if changes:
         ticket.updated_at = utcnow()
-        _activity(session, ticket, actor, ActivityType.FIELD_UPDATE, note="; ".join(
-            f"{k}: {v[0]} -> {v[1]}" for k, v in changes.items()), details={"changes": changes})
-        record_audit(session, actor=actor, action="ticket.update", entity_type="ticket",
-                     entity_id=ticket.ticket_number, details={"changes": changes})
+        _activity(
+            session,
+            ticket,
+            actor,
+            ActivityType.FIELD_UPDATE,
+            note="; ".join(f"{k}: {v[0]} -> {v[1]}" for k, v in changes.items()),
+            details={"changes": changes},
+        )
+        record_audit(
+            session,
+            actor=actor,
+            action="ticket.update",
+            entity_type="ticket",
+            entity_id=ticket.ticket_number,
+            details={"changes": changes},
+        )
     return ticket
 
 
-def assign(session: Session, actor: Principal, ticket_number: str, assignee_username: str,
-           note: str | None = None) -> SupportTicket:
+def assign(
+    session: Session, actor: Principal, ticket_number: str, assignee_username: str, note: str | None = None
+) -> SupportTicket:
     actor.require(Permission.INCIDENTS_WRITE)
     ticket = get_ticket(session, ticket_number, actor, for_update=True)
     if ticket.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
@@ -279,15 +353,35 @@ def assign(session: Session, actor: Principal, ticket_number: str, assignee_user
     previous = session.get(User, ticket.assignee_user_id) if ticket.assignee_user_id else None
     ticket.assignee_user_id = user.id
     if ticket.status == TicketStatus.NEW:
-        _activity(session, ticket, actor, ActivityType.STATUS_CHANGE, from_value=S.NEW.value,
-                  to_value=S.ASSIGNED.value, is_internal=False)
+        _activity(
+            session,
+            ticket,
+            actor,
+            ActivityType.STATUS_CHANGE,
+            from_value=S.NEW.value,
+            to_value=S.ASSIGNED.value,
+            is_internal=False,
+        )
         ticket.status = TicketStatus.ASSIGNED
     ticket.updated_at = utcnow()
     _mark_first_response(ticket, actor)
-    _activity(session, ticket, actor, ActivityType.ASSIGNMENT, from_value=previous.username if previous else None,
-              to_value=user.username, note=note or f"Assigned to {user.full_name}")
-    record_audit(session, actor=actor, action="ticket.assign", entity_type="ticket", entity_id=ticket.ticket_number,
-                 details={"assignee": user.username, "previous": previous.username if previous else None})
+    _activity(
+        session,
+        ticket,
+        actor,
+        ActivityType.ASSIGNMENT,
+        from_value=previous.username if previous else None,
+        to_value=user.username,
+        note=note or f"Assigned to {user.full_name}",
+    )
+    record_audit(
+        session,
+        actor=actor,
+        action="ticket.assign",
+        entity_type="ticket",
+        entity_id=ticket.ticket_number,
+        details={"assignee": user.username, "previous": previous.username if previous else None},
+    )
     return ticket
 
 
@@ -330,13 +424,26 @@ def transition(
             raise InvalidTransitionError("Ticket is already at the highest escalation level")
         ticket.escalation_level += 1
         ticket.escalated_at = now
-        _activity(session, ticket, actor, ActivityType.ESCALATION, from_value=str(ticket.escalation_level - 1),
-                  to_value=str(ticket.escalation_level), note=note)
+        _activity(
+            session,
+            ticket,
+            actor,
+            ActivityType.ESCALATION,
+            from_value=str(ticket.escalation_level - 1),
+            to_value=str(ticket.escalation_level),
+            note=note,
+        )
     if to_status in (TicketStatus.INVESTIGATING, TicketStatus.ASSIGNED) and ticket.assignee_user_id is None:
         if actor.user_id is not None and actor.role in (Role.ADMIN, Role.TECHNICAL_ANALYST):
             ticket.assignee_user_id = actor.user_id
-            _activity(session, ticket, actor, ActivityType.ASSIGNMENT, to_value=actor.username,
-                      note="Self-assigned when starting the investigation")
+            _activity(
+                session,
+                ticket,
+                actor,
+                ActivityType.ASSIGNMENT,
+                to_value=actor.username,
+                note="Self-assigned when starting the investigation",
+            )
     # SLA pause bookkeeping
     if to_status == TicketStatus.WAITING_FOR_PARTNER:
         ticket.sla_paused_since = now
@@ -347,15 +454,38 @@ def transition(
     ticket.status = to_status
     ticket.updated_at = now
     _mark_first_response(ticket, actor)
-    _activity(session, ticket, actor, ActivityType.STATUS_CHANGE, from_value=current.value,
-              to_value=to_status.value, note=note, is_internal=False)
+    _activity(
+        session,
+        ticket,
+        actor,
+        ActivityType.STATUS_CHANGE,
+        from_value=current.value,
+        to_value=to_status.value,
+        note=note,
+        is_internal=False,
+    )
     if to_status == TicketStatus.RESOLVED:
-        _activity(session, ticket, actor, ActivityType.RESOLUTION, to_value=resolution_code.value,
-                  note=resolution_notes, is_internal=False)
-    record_audit(session, actor=actor, action="ticket.transition", entity_type="ticket",
-                 entity_id=ticket.ticket_number,
-                 details={"from": current.value, "to": to_status.value,
-                          "resolution_code": resolution_code.value if resolution_code else None})
+        _activity(
+            session,
+            ticket,
+            actor,
+            ActivityType.RESOLUTION,
+            to_value=resolution_code.value,
+            note=resolution_notes,
+            is_internal=False,
+        )
+    record_audit(
+        session,
+        actor=actor,
+        action="ticket.transition",
+        entity_type="ticket",
+        entity_id=ticket.ticket_number,
+        details={
+            "from": current.value,
+            "to": to_status.value,
+            "resolution_code": resolution_code.value if resolution_code else None,
+        },
+    )
     return ticket
 
 
@@ -363,8 +493,15 @@ def escalate(session: Session, actor: Principal, ticket_number: str, reason: str
     return transition(session, actor, ticket_number, TicketStatus.ESCALATED, note=reason)
 
 
-def add_note(session: Session, actor: Principal, ticket_number: str, note: str, *, is_internal: bool = True,
-             details: dict[str, Any] | None = None) -> TicketActivity:
+def add_note(
+    session: Session,
+    actor: Principal,
+    ticket_number: str,
+    note: str,
+    *,
+    is_internal: bool = True,
+    details: dict[str, Any] | None = None,
+) -> TicketActivity:
     actor.require(Permission.INCIDENTS_WRITE)
     if not note.strip():
         raise ValidationFailedError("Note text is required")
@@ -373,33 +510,66 @@ def add_note(session: Session, actor: Principal, ticket_number: str, note: str, 
         raise InvalidTransitionError("Closed tickets cannot be modified")
     _mark_first_response(ticket, actor)
     ticket.updated_at = utcnow()
-    act = _activity(session, ticket, actor, ActivityType.NOTE, note=note.strip(), is_internal=is_internal,
-                    details=details)
-    record_audit(session, actor=actor, action="ticket.note", entity_type="ticket", entity_id=ticket.ticket_number,
-                 details={"internal": is_internal, "length": len(note)})
+    act = _activity(
+        session, ticket, actor, ActivityType.NOTE, note=note.strip(), is_internal=is_internal, details=details
+    )
+    record_audit(
+        session,
+        actor=actor,
+        action="ticket.note",
+        entity_type="ticket",
+        entity_id=ticket.ticket_number,
+        details={"internal": is_internal, "length": len(note)},
+    )
     return act
 
 
-def add_evidence(session: Session, actor: Principal, ticket_number: str, *, evidence_type: EvidenceType,
-                 reference: str, title: str, description: str | None = None) -> TicketEvidence:
+def add_evidence(
+    session: Session,
+    actor: Principal,
+    ticket_number: str,
+    *,
+    evidence_type: EvidenceType,
+    reference: str,
+    title: str,
+    description: str | None = None,
+) -> TicketEvidence:
     actor.require(Permission.INCIDENTS_WRITE)
     ticket = get_ticket(session, ticket_number, actor)
     if ticket.status == TicketStatus.CLOSED:
         raise InvalidTransitionError("Closed tickets cannot be modified")
     if evidence_type == EvidenceType.URL and not reference.lower().startswith(("https://", "http://")):
         raise ValidationFailedError("URL evidence must start with http:// or https://")
-    existing = session.scalar(select(TicketEvidence).where(
-        TicketEvidence.ticket_id == ticket.id, TicketEvidence.evidence_type == evidence_type,
-        TicketEvidence.reference == reference))
+    existing = session.scalar(
+        select(TicketEvidence).where(
+            TicketEvidence.ticket_id == ticket.id,
+            TicketEvidence.evidence_type == evidence_type,
+            TicketEvidence.reference == reference,
+        )
+    )
     if existing:
         return existing
-    ev = TicketEvidence(ticket_id=ticket.id, evidence_type=evidence_type, reference=reference.strip(),
-                        title=title.strip(), description=description, added_by=actor.username, added_at=utcnow())
+    ev = TicketEvidence(
+        ticket_id=ticket.id,
+        evidence_type=evidence_type,
+        reference=reference.strip(),
+        title=title.strip(),
+        description=description,
+        added_by=actor.username,
+        added_at=utcnow(),
+    )
     session.add(ev)
-    _activity(session, ticket, actor, ActivityType.EVIDENCE_ADDED, to_value=evidence_type.value,
-              note=f"{title} ({reference})")
-    record_audit(session, actor=actor, action="ticket.evidence", entity_type="ticket",
-                 entity_id=ticket.ticket_number, details={"type": evidence_type.value, "reference": reference})
+    _activity(
+        session, ticket, actor, ActivityType.EVIDENCE_ADDED, to_value=evidence_type.value, note=f"{title} ({reference})"
+    )
+    record_audit(
+        session,
+        actor=actor,
+        action="ticket.evidence",
+        entity_type="ticket",
+        entity_id=ticket.ticket_number,
+        details={"type": evidence_type.value, "reference": reference},
+    )
     return ev
 
 
@@ -420,8 +590,9 @@ class TicketFilters:
     open_only: bool = False
 
 
-def list_tickets(session: Session, principal: Principal, filters: TicketFilters, *, limit: int = 100,
-                 offset: int = 0) -> tuple[list[SupportTicket], int]:
+def list_tickets(
+    session: Session, principal: Principal, filters: TicketFilters, *, limit: int = 100, offset: int = 0
+) -> tuple[list[SupportTicket], int]:
     stmt = _scope(select(SupportTicket), principal)
     conds = []
     if filters.status:
@@ -437,25 +608,37 @@ def list_tickets(session: Session, principal: Principal, filters: TicketFilters,
     if filters.ticket_type:
         conds.append(SupportTicket.ticket_type.in_(filters.ticket_type))
     if filters.partner_code:
-        conds.append(SupportTicket.partner_id == select(ManufacturingPartner.id).where(
-            ManufacturingPartner.partner_code == filters.partner_code).scalar_subquery())
+        conds.append(
+            SupportTicket.partner_id
+            == select(ManufacturingPartner.id)
+            .where(ManufacturingPartner.partner_code == filters.partner_code)
+            .scalar_subquery()
+        )
     if filters.facility_code:
-        conds.append(SupportTicket.facility_id == select(Facility.id).where(
-            Facility.facility_code == filters.facility_code).scalar_subquery())
+        conds.append(
+            SupportTicket.facility_id
+            == select(Facility.id).where(Facility.facility_code == filters.facility_code).scalar_subquery()
+        )
     if filters.assignee:
         if filters.assignee == "unassigned":
             conds.append(SupportTicket.assignee_user_id.is_(None))
         else:
-            conds.append(SupportTicket.assignee_user_id == select(User.id).where(
-                User.username == filters.assignee).scalar_subquery())
+            conds.append(
+                SupportTicket.assignee_user_id
+                == select(User.id).where(User.username == filters.assignee).scalar_subquery()
+            )
     if filters.created_from:
         conds.append(SupportTicket.created_at >= filters.created_from)
     if filters.created_to:
         conds.append(SupportTicket.created_at < filters.created_to)
     if filters.text:
         q = filters.text.strip()
-        conds.append(or_(SupportTicket.search_vector.op("@@")(func.websearch_to_tsquery("english", q)),
-                         SupportTicket.ticket_number.ilike(f"%{q}%")))
+        conds.append(
+            or_(
+                SupportTicket.search_vector.op("@@")(func.websearch_to_tsquery("english", q)),
+                SupportTicket.ticket_number.ilike(f"%{q}%"),
+            )
+        )
     if conds:
         stmt = stmt.where(and_(*conds))
     total = session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
@@ -465,9 +648,12 @@ def list_tickets(session: Session, principal: Principal, filters: TicketFilters,
 
 def evaluate_ticket_sla(ticket: SupportTicket, now: datetime | None = None) -> sla.SlaEvaluation:
     return sla.evaluate(
-        created_at=ticket.created_at, response_due_at=ticket.response_due_at,
-        resolution_due_at=ticket.resolution_due_at, first_response_at=ticket.first_response_at,
-        resolved_at=ticket.resolved_at, paused_minutes=ticket.sla_paused_minutes,
+        created_at=ticket.created_at,
+        response_due_at=ticket.response_due_at,
+        resolution_due_at=ticket.resolution_due_at,
+        first_response_at=ticket.first_response_at,
+        resolved_at=ticket.resolved_at,
+        paused_minutes=ticket.sla_paused_minutes,
         paused_since=ticket.sla_paused_since,
         escalation_after_minutes=ticket.sla_policy.escalation_after_minutes if ticket.sla_policy else 10**6,
         now=now or utcnow(),
@@ -491,7 +677,8 @@ def lookup_names(session: Session) -> dict[str, dict[int, str]]:
 def support_metrics(session: Session, principal: Principal, start: datetime, end: datetime) -> dict[str, Any]:
     """MTTR, first-response time, SLA compliance and recurrence for tickets created in [start, end)."""
     stmt = _scope(select(SupportTicket).options(selectinload(SupportTicket.sla_policy)), principal).where(
-        SupportTicket.created_at >= start, SupportTicket.created_at < end)
+        SupportTicket.created_at >= start, SupportTicket.created_at < end
+    )
     tickets = list(session.scalars(stmt))
     now = utcnow()
     resolved = [t for t in tickets if t.resolved_at is not None]
@@ -499,18 +686,25 @@ def support_metrics(session: Session, principal: Principal, start: datetime, end
     evaluations = [evaluate_ticket_sla(t, now) for t in tickets]
     finished = [e for e, t in zip(evaluations, tickets, strict=True) if t.resolved_at is not None]
     mttr = (sum(e.resolution_minutes or 0 for e in finished) / len(finished)) if finished else None
-    frt = (sum((t.first_response_at - t.created_at).total_seconds() / 60 for t in responded) / len(responded)
-           if responded else None)
+    frt = (
+        sum((t.first_response_at - t.created_at).total_seconds() / 60 for t in responded) / len(responded)
+        if responded
+        else None
+    )
     met = sum(1 for e in finished if e.resolution_state == "MET")
     response_met = sum(1 for t in responded if t.first_response_at <= t.response_due_at)
-    open_breached = sum(1 for e, t in zip(evaluations, tickets, strict=True)
-                        if t.resolved_at is None and e.resolution_state == "BREACHED")
+    open_breached = sum(
+        1
+        for e, t in zip(evaluations, tickets, strict=True)
+        if t.resolved_at is None and e.resolution_state == "BREACHED"
+    )
     recurrence: dict[str, int] = {}
     for t in tickets:
         if t.recurrence_key:
             recurrence[t.recurrence_key] = recurrence.get(t.recurrence_key, 0) + 1
     return {
-        "window_start": start, "window_end": end,
+        "window_start": start,
+        "window_end": end,
         "tickets_created": len(tickets),
         "tickets_resolved": len(resolved),
         "open_tickets": sum(1 for t in tickets if t.status in OPEN_TICKET_STATUSES),
@@ -520,8 +714,8 @@ def support_metrics(session: Session, principal: Principal, start: datetime, end
         "response_sla_compliance_pct": round(100 * response_met / len(responded), 1) if responded else None,
         "open_breached": open_breached,
         "recurring_incidents": sorted(
-            ({"recurrence_key": k, "count": v} for k, v in recurrence.items() if v > 1),
-            key=lambda r: -r["count"]),
+            ({"recurrence_key": k, "count": v} for k, v in recurrence.items() if v > 1), key=lambda r: -r["count"]
+        ),
         "by_severity": _count_by(tickets, "severity"),
         "by_status": _count_by(tickets, "status"),
         "by_category": _count_by(tickets, "category"),
@@ -537,14 +731,18 @@ def _count_by(tickets: list[SupportTicket], attr: str) -> dict[str, int]:
 
 
 def open_ticket_for_recurrence(session: Session, recurrence_key: str) -> SupportTicket | None:
-    return session.scalar(select(SupportTicket).where(
-        SupportTicket.recurrence_key == recurrence_key, SupportTicket.status.in_(OPEN_TICKET_STATUSES)
-    ).order_by(SupportTicket.created_at.desc()).limit(1))
+    return session.scalar(
+        select(SupportTicket)
+        .where(SupportTicket.recurrence_key == recurrence_key, SupportTicket.status.in_(OPEN_TICKET_STATUSES))
+        .order_by(SupportTicket.created_at.desc())
+        .limit(1)
+    )
 
 
 def tickets_breaching_sla(session: Session, principal: Principal) -> list[tuple[SupportTicket, sla.SlaEvaluation]]:
     stmt = _scope(select(SupportTicket).options(selectinload(SupportTicket.sla_policy)), principal).where(
-        SupportTicket.status.in_(OPEN_TICKET_STATUSES))
+        SupportTicket.status.in_(OPEN_TICKET_STATUSES)
+    )
     now = utcnow()
     out = []
     for t in session.scalars(stmt):

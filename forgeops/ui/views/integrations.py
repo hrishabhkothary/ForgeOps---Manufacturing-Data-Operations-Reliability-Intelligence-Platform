@@ -12,15 +12,24 @@ from forgeops.ui import api
 from forgeops.ui.components import call, can, chart, header, is_admin, json_block, partner_codes, table
 from forgeops.ui.theme import HEALTH_STATUS, SERIES, STATUS, badge, fmt_int, fmt_pct
 
-RECORD_TYPES = ["(infer from file name)", "PRODUCTION_EVENT", "PRODUCTION_SUMMARY", "SERIAL_MANIFEST",
-                "SHIPMENT_NOTICE"]
+RECORD_TYPES = [
+    "(infer from file name)",
+    "PRODUCTION_EVENT",
+    "PRODUCTION_SUMMARY",
+    "SERIAL_MANIFEST",
+    "SHIPMENT_NOTICE",
+]
 
 
 def render() -> None:
-    header("Partner Integrations", "PartnerSync monitoring and recovery: integration health, request traffic, "
-                                   "ingestion runs, the dead-letter queue, schema drift and data ingestion.")
-    tabs = st.tabs(["Health & traffic", "Ingestion runs", "Dead-letter queue", "Schema drift & registry",
-                    "Ingest data"])
+    header(
+        "Partner Integrations",
+        "PartnerSync monitoring and recovery: integration health, request traffic, "
+        "ingestion runs, the dead-letter queue, schema drift and data ingestion.",
+    )
+    tabs = st.tabs(
+        ["Health & traffic", "Ingestion runs", "Dead-letter queue", "Schema drift & registry", "Ingest data"]
+    )
     with tabs[0]:
         health_tab()
     with tabs[1]:
@@ -34,36 +43,49 @@ def render() -> None:
 
 
 def health_tab() -> None:
-    window = st.segmented_control("Window", [24, 72, 168, 720], default=72, format_func=lambda h: f"{h} h",
-                                  key="pi_window") or 72
+    window = (
+        st.segmented_control("Window", [24, 72, 168, 720], default=72, format_func=lambda h: f"{h} h", key="pi_window")
+        or 72
+    )
     rows = call(lambda: api.get("/api/v1/partnersync/integrations", window_hours=window)) or []
     if not rows:
         st.info("No integrations configured.")
         return
     stale = [r for r in rows if r["health"] == "STALE"]
     if stale:
-        st.markdown("<div class='fo-banner warn'>⏸️ Some integrations are <b>STALE</b>: no successful traffic recently. "
-                    "In this demo environment partner traffic only flows when you generate it - use the <b>Ingest "
-                    "data</b> tab (REST pull, stream, webhook) to create live traffic.</div>", unsafe_allow_html=True)
+        st.markdown(
+            "<div class='fo-banner warn'>⏸️ Some integrations are <b>STALE</b>: no successful traffic recently. "
+            "In this demo environment partner traffic only flows when you generate it - use the <b>Ingest "
+            "data</b> tab (REST pull, stream, webhook) to create live traffic.</div>",
+            unsafe_allow_html=True,
+        )
     for r in rows:
         with st.container(border=True):
             c = st.columns([1.6, 1, 1, 1, 1, 1, 1])
-            c[0].markdown(f"**{badge(r['health'], HEALTH_STATUS)} · {r['integration_code']}**  \n"
-                          f"<span class='fo-muted'>{r['name']} · {r['method']} · {r['direction']}</span>",
-                          unsafe_allow_html=True)
+            c[0].markdown(
+                f"**{badge(r['health'], HEALTH_STATUS)} · {r['integration_code']}**  \n"
+                f"<span class='fo-muted'>{r['name']} · {r['method']} · {r['direction']}</span>",
+                unsafe_allow_html=True,
+            )
             c[1].metric("Requests", fmt_int(r["requests_window"]))
             c[2].metric("Error rate", fmt_pct(r["error_rate_pct"]))
             c[3].metric("p95 latency", f"{r['p95_ms']:.0f} ms" if r["p95_ms"] is not None else "-")
             c[4].metric("Retries", fmt_int(r["retries_window"]))
             c[5].metric("Open DLQ", fmt_int(r["open_dlq"]))
-            c[6].metric("p95 data delay", f"{r['lag_p95_min']:.0f} min" if r["lag_p95_min"] is not None else "-",
-                        help=f"SLA {r['expected_latency_minutes']} min")
-            st.caption(" · ".join(r["health_reasons"]) + f" · rejected records {fmt_int(r['records_rejected'])} · "
-                       f"unprocessed queue {fmt_int(r['unprocessed'])} · open drift {fmt_int(r['open_drift'])}")
+            c[6].metric(
+                "p95 data delay",
+                f"{r['lag_p95_min']:.0f} min" if r["lag_p95_min"] is not None else "-",
+                help=f"SLA {r['expected_latency_minutes']} min",
+            )
+            st.caption(
+                " · ".join(r["health_reasons"]) + f" · rejected records {fmt_int(r['records_rejected'])} · "
+                f"unprocessed queue {fmt_int(r['unprocessed'])} · open drift {fmt_int(r['open_drift'])}"
+            )
     code = st.selectbox("Traffic for integration", [r["integration_code"] for r in rows], key="pi_ts_code")
     bucket = 60 if window <= 72 else 360
-    ts = call(lambda: api.get(f"/api/v1/partnersync/integrations/{code}/timeseries", hours=window,
-                              bucket_minutes=bucket))
+    ts = call(
+        lambda: api.get(f"/api/v1/partnersync/integrations/{code}/timeseries", hours=window, bucket_minutes=bucket)
+    )
     if not ts:
         return
     series = pd.DataFrame(ts["series"])
@@ -73,30 +95,54 @@ def health_tab() -> None:
     c1, c2 = st.columns(2)
     with c1:
         st.markdown(f"**Requests per {bucket // 60} h - success vs failure**")
-        fig = go.Figure([
-            go.Bar(x=series["bucket"], y=series["successes"], name="✅ Success", marker_color=STATUS["good"],
-                   hovertemplate="%{x}<br>%{y} successful<extra></extra>"),
-            go.Bar(x=series["bucket"], y=series["failures"], name="⛔ Failure", marker_color=STATUS["critical"],
-                   hovertemplate="%{x}<br>%{y} failed<extra></extra>")])
+        fig = go.Figure(
+            [
+                go.Bar(
+                    x=series["bucket"],
+                    y=series["successes"],
+                    name="✅ Success",
+                    marker_color=STATUS["good"],
+                    hovertemplate="%{x}<br>%{y} successful<extra></extra>",
+                ),
+                go.Bar(
+                    x=series["bucket"],
+                    y=series["failures"],
+                    name="⛔ Failure",
+                    marker_color=STATUS["critical"],
+                    hovertemplate="%{x}<br>%{y} failed<extra></extra>",
+                ),
+            ]
+        )
         fig.update_layout(barmode="stack")
         chart(fig, series, key="pi_ts_req", y_title="Requests")
     with c2:
         st.markdown("**p95 latency (ms)**")
-        fig = go.Figure(go.Scatter(x=series["bucket"], y=series["p95_latency_ms"], mode="lines+markers",
-                                   line_color=SERIES[0], name="p95 latency",
-                                   hovertemplate="%{x}<br>p95 %{y} ms<extra></extra>"))
+        fig = go.Figure(
+            go.Scatter(
+                x=series["bucket"],
+                y=series["p95_latency_ms"],
+                mode="lines+markers",
+                line_color=SERIES[0],
+                name="p95 latency",
+                hovertemplate="%{x}<br>p95 %{y} ms<extra></extra>",
+            )
+        )
         chart(fig, series, key="pi_ts_lat", y_title="Milliseconds", legend=False)
     st.markdown("**HTTP status codes**")
     table(ts["status_codes"], key="pi_codes")
 
 
 def runs_tab() -> None:
-    status = st.selectbox("Status", ["All", "FAILED", "COMPLETED_WITH_ERRORS", "COMPLETED", "DUPLICATE", "RECEIVED"],
-                          key="pi_run_status")
-    runs = call(lambda: api.get("/api/v1/partnersync/runs", status=None if status == "All" else status,
-                                limit=300)) or []
-    st.caption("Runs named ING-H... are aggregated historical loads; other runs carry full record-level lineage. "
-               "Select a run to inspect it.")
+    status = st.selectbox(
+        "Status", ["All", "FAILED", "COMPLETED_WITH_ERRORS", "COMPLETED", "DUPLICATE", "RECEIVED"], key="pi_run_status"
+    )
+    runs = (
+        call(lambda: api.get("/api/v1/partnersync/runs", status=None if status == "All" else status, limit=300)) or []
+    )
+    st.caption(
+        "Runs named ING-H... are aggregated historical loads; other runs carry full record-level lineage. "
+        "Select a run to inspect it."
+    )
     selected = table(runs, key="pi_runs", selectable=True, height=330, download="ingestion_runs.csv")
     if not selected:
         return
@@ -126,21 +172,43 @@ def runs_tab() -> None:
 
 def dlq_tab() -> None:
     cols = st.columns(4)
-    status = cols[0].multiselect("Status", ["OPEN", "RETRY_SCHEDULED", "REPROCESSED", "DISCARDED"],
-                                 default=["OPEN", "RETRY_SCHEDULED"], key="pi_dlq_status")
+    status = cols[0].multiselect(
+        "Status",
+        ["OPEN", "RETRY_SCHEDULED", "REPROCESSED", "DISCARDED"],
+        default=["OPEN", "RETRY_SCHEDULED"],
+        key="pi_dlq_status",
+    )
     partner = cols[1].selectbox("Partner", ["All", *partner_codes()], key="pi_dlq_partner")
-    category = cols[2].selectbox("Category", ["All", "SCHEMA_VALIDATION", "REFERENTIAL_INTEGRITY", "BUSINESS_RULE",
-                                              "DUPLICATE_CONFLICT", "FETCH_FAILURE", "PROCESSING_ERROR"],
-                                 key="pi_dlq_cat")
+    category = cols[2].selectbox(
+        "Category",
+        [
+            "All",
+            "SCHEMA_VALIDATION",
+            "REFERENTIAL_INTEGRITY",
+            "BUSINESS_RULE",
+            "DUPLICATE_CONFLICT",
+            "FETCH_FAILURE",
+            "PROCESSING_ERROR",
+        ],
+        key="pi_dlq_cat",
+    )
     run_uid = cols[3].text_input("Run", key="pi_dlq_run").strip().upper()
-    data = call(lambda: api.get("/api/v1/partnersync/dlq", status=status or None,
-                                partner_code=None if partner == "All" else partner,
-                                category=None if category == "All" else category, run_uid=run_uid or None,
-                                limit=500))
+    data = call(
+        lambda: api.get(
+            "/api/v1/partnersync/dlq",
+            status=status or None,
+            partner_code=None if partner == "All" else partner,
+            category=None if category == "All" else category,
+            run_uid=run_uid or None,
+            limit=500,
+        )
+    )
     if not data:
         return
-    st.caption(f"{data['total']} entr{'y' if data['total'] == 1 else 'ies'} match. Nothing in the dead-letter queue "
-               "has been written to production tables.")
+    st.caption(
+        f"{data['total']} entr{'y' if data['total'] == 1 else 'ies'} match. Nothing in the dead-letter queue "
+        "has been written to production tables."
+    )
     with st.expander("Summary by partner and error"):
         table(data["summary"], key="pi_dlq_summary")
     selected = table(data["items"], key="pi_dlq", selectable=True, height=300, download="dead_letter.csv")
@@ -150,11 +218,15 @@ def dlq_tab() -> None:
             st.caption("Each record is replayed through full validation; existing valid records are never overwritten.")
             confirm = st.checkbox("I confirm the fix (e.g. an approved schema version) is in place", key="pi_bulk_ok")
             if st.button("Bulk reprocess", disabled=not confirm, key="pi_bulk"):
-                result = call(lambda: api.post("/api/v1/partnersync/dlq/reprocess-batch", {"run_uid": run_uid}),
-                              spinner="Reprocessing...")
+                result = call(
+                    lambda: api.post("/api/v1/partnersync/dlq/reprocess-batch", {"run_uid": run_uid}),
+                    spinner="Reprocessing...",
+                )
                 if result:
-                    st.success(f"{result['succeeded']} of {result['attempted']} reprocessed; "
-                               f"{result['still_failing']} still failing.")
+                    st.success(
+                        f"{result['succeeded']} of {result['attempted']} reprocessed; "
+                        f"{result['still_failing']} still failing."
+                    )
     if not selected:
         return
     entry = call(lambda: api.get(f"/api/v1/partnersync/dlq/{selected['dlq_uid']}"))
@@ -162,16 +234,22 @@ def dlq_tab() -> None:
         return
     st.markdown(f"#### {entry['dlq_uid']} · {entry['failure_category']} · `{entry['error_code']}` · {entry['status']}")
     st.error(entry["error_message"])
-    st.markdown(f"Attempts {entry['attempts']}/{entry['max_attempts']} · retryable **{entry['is_retryable']}** · "
-                f"run {entry.get('run_uid') or '-'} · next retry {entry.get('next_retry_at') or '-'}")
+    st.markdown(
+        f"Attempts {entry['attempts']}/{entry['max_attempts']} · retryable **{entry['is_retryable']}** · "
+        f"run {entry.get('run_uid') or '-'} · next retry {entry.get('next_retry_at') or '-'}"
+    )
     if entry.get("resolution_note"):
         st.info(f"Resolution: {entry['resolution_note']} ({entry['resolved_by']}, {entry['resolved_at']})")
     payload_text = json.dumps(entry["payload"], indent=2)
     if not can("partnersync:reprocess") or entry["status"] in ("REPROCESSED", "DISCARDED"):
         st.code(payload_text, language="json")
         return
-    edited = st.text_area("Payload (edit only to submit an approved correction)", payload_text, height=260,
-                          key=f"pi_payload_{entry['dlq_uid']}")
+    edited = st.text_area(
+        "Payload (edit only to submit an approved correction)",
+        payload_text,
+        height=260,
+        key=f"pi_payload_{entry['dlq_uid']}",
+    )
     note = st.text_input("Note (recorded in the audit trail)", key=f"pi_note_{entry['dlq_uid']}")
     b1, b2 = st.columns(2)
     if b1.button("Reprocess", type="primary", key=f"pi_rep_{entry['dlq_uid']}"):
@@ -181,8 +259,10 @@ def dlq_tab() -> None:
             st.error(f"Payload is not valid JSON: {exc}")
             return
         body = {"note": note or None, "corrected_payload": None if corrected == entry["payload"] else corrected}
-        result = call(lambda: api.post(f"/api/v1/partnersync/dlq/{entry['dlq_uid']}/reprocess", body),
-                      spinner="Replaying through the pipeline...")
+        result = call(
+            lambda: api.post(f"/api/v1/partnersync/dlq/{entry['dlq_uid']}/reprocess", body),
+            spinner="Replaying through the pipeline...",
+        )
         if result:
             (st.success if result["success"] else st.warning)(f"{result['message']} (run {result['run_uid']})")
     reason = b2.text_input("Discard reason", key=f"pi_dis_reason_{entry['dlq_uid']}")
@@ -195,21 +275,27 @@ def dlq_tab() -> None:
 def schema_tab() -> None:
     st.markdown("**Schema drift observations**")
     drift = call(lambda: api.get("/api/v1/partnersync/schema-drift", limit=200)) or []
-    table([{k: v for k, v in d.items() if k not in ("sample_record_refs",)} for d in drift], key="pi_drift",
-          height=240)
-    drift_runs = sorted({(d["run_uid"], d["partner_code"], d["record_type"]) for d in drift
-                         if d["status"] == "OPEN" and d["run_uid"]})
+    table([{k: v for k, v in d.items() if k not in ("sample_record_refs",)} for d in drift], key="pi_drift", height=240)
+    drift_runs = sorted(
+        {(d["run_uid"], d["partner_code"], d["record_type"]) for d in drift if d["status"] == "OPEN" and d["run_uid"]}
+    )
     if drift_runs and can("partnersync:ingest"):
         with st.container(border=True):
             st.markdown("**Draft a new schema version from detected drift**")
-            st.caption("Applies the suggested renames and infers changed date formats from the quarantined records. "
-                       "The draft is PROPOSED - an administrator must approve it before it is used.")
-            choice = st.selectbox("Run with drift", drift_runs, format_func=lambda t: f"{t[0]} · {t[1]} · {t[2]}",
-                                  key="pi_drift_run")
+            st.caption(
+                "Applies the suggested renames and infers changed date formats from the quarantined records. "
+                "The draft is PROPOSED - an administrator must approve it before it is used."
+            )
+            choice = st.selectbox(
+                "Run with drift", drift_runs, format_func=lambda t: f"{t[0]} · {t[1]} · {t[2]}", key="pi_drift_run"
+            )
             if st.button("Draft schema", key="pi_draft"):
-                result = call(lambda: api.post("/api/v1/partnersync/schemas/from-drift",
-                                               {"run_uid": choice[0], "partner_code": choice[1],
-                                                "record_type": choice[2]}))
+                result = call(
+                    lambda: api.post(
+                        "/api/v1/partnersync/schemas/from-drift",
+                        {"run_uid": choice[0], "partner_code": choice[1], "record_type": choice[2]},
+                    )
+                )
                 if result:
                     st.success(f"Schema v{result['version']} created as {result['status']}.")
                     st.caption(result["notes"])
@@ -225,12 +311,19 @@ def schema_tab() -> None:
             if is_admin():
                 note = st.text_input("Approval / rejection note", key=f"pi_sn_{s['id']}")
                 a, r = st.columns(2)
-                if a.button("Approve (previous version stays accepted as DEPRECATED)", key=f"pi_ap_{s['id']}",
-                            type="primary"):
-                    if call(lambda s=s, note=note: api.post(f"/api/v1/partnersync/schemas/{s['id']}/approve", {"note": note})):
+                if a.button(
+                    "Approve (previous version stays accepted as DEPRECATED)", key=f"pi_ap_{s['id']}", type="primary"
+                ):
+                    if call(
+                        lambda s=s, note=note: api.post(
+                            f"/api/v1/partnersync/schemas/{s['id']}/approve", {"note": note}
+                        )
+                    ):
                         st.success("Approved. Reprocess the affected dead-letter entries next.")
                 if r.button("Reject", key=f"pi_rj_{s['id']}"):
-                    if call(lambda s=s, note=note: api.post(f"/api/v1/partnersync/schemas/{s['id']}/reject", {"note": note})):
+                    if call(
+                        lambda s=s, note=note: api.post(f"/api/v1/partnersync/schemas/{s['id']}/reject", {"note": note})
+                    ):
                         st.info("Rejected.")
             else:
                 st.info("Awaiting administrator approval.")
@@ -251,17 +344,23 @@ def ingest_tab() -> None:
             data = {"partner_code": partner}
             if rtype != RECORD_TYPES[0]:
                 data["record_type"] = rtype
-            result = call(lambda: api.request("POST", "/api/v1/partnersync/uploads", files=files, data=data),
-                          spinner="Validating and ingesting...")
+            result = call(
+                lambda: api.request("POST", "/api/v1/partnersync/uploads", files=files, data=data),
+                spinner="Validating and ingesting...",
+            )
             if result:
                 show_outcome(result)
-        st.caption("Tip: the seeder writes Altamira's FAC-03 replay file to data/demo/ - upload it for ACW to "
-                   "resolve Scenario 2.")
+        st.caption(
+            "Tip: the seeder writes Altamira's FAC-03 replay file to data/demo/ - upload it for ACW to "
+            "resolve Scenario 2."
+        )
     with c2, st.container(border=True):
         st.markdown("**Live partner traffic (simulated partners)**")
         if st.button("Poll Kestrel REST API now (KAG)", key="pi_pull"):
-            result = call(lambda: api.post("/api/v1/partnersync/pull/KAG", {"max_pages": 10}),
-                          spinner="Polling with retries and backoff...")
+            result = call(
+                lambda: api.post("/api/v1/partnersync/pull/KAG", {"max_pages": 10}),
+                spinner="Polling with retries and backoff...",
+            )
             if result:
                 st.success(result["message"])
                 if result.get("outcome"):
@@ -284,13 +383,17 @@ def ingest_tab() -> None:
         if cfg:
             fr = st.slider("Failure rate (HTTP 5xx)", 0.0, 1.0, float(cfg["failure_rate"]), 0.05, key="sim_fr")
             to = st.slider("Timeout rate", 0.0, 1.0, float(cfg["timeout_rate"]), 0.05, key="sim_to")
-            rl = st.number_input("Every Nth request returns 429 (0 = off)", 0, 100, int(cfg["rate_limit_every"]),
-                                 key="sim_rl")
+            rl = st.number_input(
+                "Every Nth request returns 429 (0 = off)", 0, 100, int(cfg["rate_limit_every"]), key="sim_rl"
+            )
             outage = st.toggle("Hard outage (always 503)", value=bool(cfg["outage"]), key="sim_out")
             if st.button("Apply simulator settings", key="sim_apply"):
-                if call(lambda: api.put("/api/v1/partnersync/simulator", {"failure_rate": fr, "timeout_rate": to,
-                                                                         "rate_limit_every": int(rl),
-                                                                         "outage": outage})):
+                if call(
+                    lambda: api.put(
+                        "/api/v1/partnersync/simulator",
+                        {"failure_rate": fr, "timeout_rate": to, "rate_limit_every": int(rl), "outage": outage},
+                    )
+                ):
                     st.success("Simulator updated. Poll the Kestrel API to see retries and dead-lettering.")
 
 

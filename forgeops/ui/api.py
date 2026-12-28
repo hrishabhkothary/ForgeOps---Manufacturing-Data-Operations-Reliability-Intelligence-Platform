@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import httpx
@@ -13,8 +14,9 @@ CLIENT_HEADER = {"X-ForgeOps-Client": "streamlit-ui"}
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, message: str, details: dict[str, Any] | None = None,
-                 request_id: str | None = None):
+    def __init__(
+        self, status: int, code: str, message: str, details: dict[str, Any] | None = None, request_id: str | None = None
+    ):
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
         self.details = details or {}
@@ -27,8 +29,9 @@ def base_url() -> str:
 
 def _client() -> httpx.Client:
     if "_http" not in st.session_state:
-        st.session_state["_http"] = httpx.Client(base_url=base_url(), timeout=httpx.Timeout(120.0, connect=5.0),
-                                                 headers=CLIENT_HEADER)
+        st.session_state["_http"] = httpx.Client(
+            base_url=base_url(), timeout=httpx.Timeout(120.0, connect=5.0), headers=CLIENT_HEADER
+        )
     return st.session_state["_http"]
 
 
@@ -48,9 +51,13 @@ def _handle(response: httpx.Response) -> Any:
             err = response.json().get("error", {})
         except ValueError:
             err = {}
-        raise ApiError(response.status_code, err.get("code", "http_error"),
-                       err.get("message", f"Request failed ({response.status_code})"), err.get("details"),
-                       err.get("request_id"))
+        raise ApiError(
+            response.status_code,
+            err.get("code", "http_error"),
+            err.get("message", f"Request failed ({response.status_code})"),
+            err.get("details"),
+            err.get("request_id"),
+        )
     if response.headers.get("content-type", "").startswith("application/json"):
         return response.json()
     return response.text
@@ -60,8 +67,12 @@ def request(method: str, path: str, **kwargs: Any) -> Any:
     try:
         response = _client().request(method, path, headers=_headers(), **kwargs)
     except httpx.ConnectError as exc:
-        raise ApiError(0, "api_unreachable", f"Cannot reach the ForgeOps API at {base_url()}. Start it with "
-                       r".\scripts\start.ps1 (or: uvicorn forgeops.api.app:app).") from exc
+        raise ApiError(
+            0,
+            "api_unreachable",
+            f"Cannot reach the ForgeOps API at {base_url()}. Start it with "
+            r".\scripts\start.ps1 (or: uvicorn forgeops.api.app:app).",
+        ) from exc
     except httpx.TimeoutException as exc:
         raise ApiError(0, "timeout", "The API did not respond in time.") from exc
     return _handle(response)
@@ -87,13 +98,15 @@ def login(username: str, password: str) -> dict[str, Any]:
     try:
         response = _client().post("/api/v1/auth/login", data={"username": username, "password": password})
     except httpx.ConnectError as exc:
-        raise ApiError(0, "api_unreachable", f"Cannot reach the ForgeOps API at {base_url()}. Start the backend "
-                       r"first: .\scripts\start.ps1") from exc
+        raise ApiError(
+            0,
+            "api_unreachable",
+            f"Cannot reach the ForgeOps API at {base_url()}. Start the backend "
+            r"first: .\scripts\start.ps1",
+        ) from exc
     return _handle(response)
 
 
 def logout() -> None:
-    try:
+    with contextlib.suppress(ApiError):  # the local session is cleared either way
         request("POST", "/api/v1/auth/logout")
-    except ApiError:
-        pass

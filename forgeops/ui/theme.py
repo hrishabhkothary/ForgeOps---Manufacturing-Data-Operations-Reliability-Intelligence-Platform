@@ -55,11 +55,22 @@ HEALTH_STATUS = {  # state -> (status role, icon, label)
     "UNKNOWN": ("neutral", "❔", "Unknown"),
 }
 SEVERITY_STATUS = {
-    "SEV1": ("critical", "🔴"), "SEV2": ("serious", "🟠"), "SEV3": ("warning", "🟡"), "SEV4": ("neutral", "⚪"),
-    "CRITICAL": ("critical", "🔴"), "HIGH": ("serious", "🟠"), "MEDIUM": ("warning", "🟡"), "LOW": ("neutral", "⚪"),
+    "SEV1": ("critical", "🔴"),
+    "SEV2": ("serious", "🟠"),
+    "SEV3": ("warning", "🟡"),
+    "SEV4": ("neutral", "⚪"),
+    "CRITICAL": ("critical", "🔴"),
+    "HIGH": ("serious", "🟠"),
+    "MEDIUM": ("warning", "🟡"),
+    "LOW": ("neutral", "⚪"),
 }
-SLA_STATUS = {"MET": ("good", "✅"), "ON_TRACK": ("good", "🟢"), "AT_RISK": ("warning", "⚠️"),
-              "BREACHED": ("critical", "⛔"), "PAUSED": ("neutral", "⏸️")}
+SLA_STATUS = {
+    "MET": ("good", "✅"),
+    "ON_TRACK": ("good", "🟢"),
+    "AT_RISK": ("warning", "⚠️"),
+    "BREACHED": ("critical", "⛔"),
+    "PAUSED": ("neutral", "⏸️"),
+}
 
 
 def badge(state: str | None, mapping: dict[str, tuple]) -> str:
@@ -72,17 +83,34 @@ def badge(state: str | None, mapping: dict[str, tuple]) -> str:
     return f"{icon} {label}"
 
 
-def style_figure(fig: go.Figure, *, height: int = 320, y_title: str | None = None, x_title: str | None = None,
-                 legend: bool = True) -> go.Figure:
+def style_figure(
+    fig: go.Figure, *, height: int = 320, y_title: str | None = None, x_title: str | None = None, legend: bool = True
+) -> go.Figure:
     fig.update_layout(
-        height=height, margin={"l": 8, "r": 8, "t": 30, "b": 8}, paper_bgcolor=SURFACE, plot_bgcolor=SURFACE,
-        font={"family": FONT, "color": INK_2, "size": 12}, hoverlabel={"font": {"family": FONT}},
-        showlegend=legend, legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "title": None},
-        bargap=0.35, bargroupgap=0.08, barcornerradius=4, hovermode="closest",
+        height=height,
+        margin={"l": 8, "r": 8, "t": 30, "b": 8},
+        paper_bgcolor=SURFACE,
+        plot_bgcolor=SURFACE,
+        font={"family": FONT, "color": INK_2, "size": 12},
+        hoverlabel={"font": {"family": FONT}},
+        showlegend=legend,
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "title": None},
+        bargap=0.35,
+        bargroupgap=0.08,
+        barcornerradius=4,
+        hovermode="closest",
     )
     fig.update_xaxes(showgrid=False, linecolor=AXIS, ticks="", title=x_title, title_font={"color": INK_2})
-    fig.update_yaxes(gridcolor=GRID, gridwidth=1, zeroline=True, zerolinecolor=AXIS, linecolor=AXIS,
-                     title=y_title, title_font={"color": INK_2}, rangemode="tozero")
+    fig.update_yaxes(
+        gridcolor=GRID,
+        gridwidth=1,
+        zeroline=True,
+        zerolinecolor=AXIS,
+        linecolor=AXIS,
+        title=y_title,
+        title_font={"color": INK_2},
+        rangemode="tozero",
+    )
     fig.update_traces(selector={"type": "bar"}, marker_line_color=SURFACE, marker_line_width=1)
     fig.update_traces(selector={"type": "scatter"}, line={"width": 2}, marker={"size": 8})
     return fig
@@ -114,9 +142,9 @@ CSS = f"""
   [data-testid="stMetricLabel"] p {{ color: {INK_2}; font-size: 0.82rem; }}
   .fo-banner {{ border-left: 4px solid {SERIES[0]}; background: #f4f8fd; padding: .6rem .9rem; border-radius: 4px;
                margin-bottom: .6rem; color: {INK}; }}
-  .fo-banner.offline {{ border-left-color: {STATUS['neutral']}; background: #f6f6f6; }}
-  .fo-banner.live {{ border-left-color: {STATUS['good']}; background: #f2fbf3; }}
-  .fo-banner.warn {{ border-left-color: {STATUS['warning']}; background: #fffaf0; }}
+  .fo-banner.offline {{ border-left-color: {STATUS["neutral"]}; background: #f6f6f6; }}
+  .fo-banner.live {{ border-left-color: {STATUS["good"]}; background: #f2fbf3; }}
+  .fo-banner.warn {{ border-left-color: {STATUS["warning"]}; background: #fffaf0; }}
   .fo-card {{ border: 1px solid rgba(11,11,11,0.10); border-radius: 8px; padding: .75rem .9rem; background: {SURFACE};
              height: 100%; }}
   .fo-card h4 {{ margin: 0 0 .25rem 0; font-size: .95rem; color: {INK}; }}

@@ -68,7 +68,7 @@ def parse_json_records(content: bytes | str | Any) -> list[Any]:
     if isinstance(data, dict):
         data = [data]
     if not isinstance(data, list):
-        raise ValidationFailedError("JSON payload must be an object, a list of objects or {\"records\": [...]}")
+        raise ValidationFailedError('JSON payload must be an object, a list of objects or {"records": [...]}')
     if len(data) > MAX_RECORDS:
         raise ValidationFailedError(f"Payload has more than {MAX_RECORDS} records")
     return data

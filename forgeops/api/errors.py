@@ -15,10 +15,10 @@ from forgeops.logging_config import request_id_var
 log = logging.getLogger(__name__)
 
 
-def _envelope(status: int, code: str, message: str, details: dict | None = None,
-              headers: dict[str, str] | None = None) -> JSONResponse:
-    body = {"error": {"code": code, "message": message, "details": details or {},
-                      "request_id": request_id_var.get()}}
+def _envelope(
+    status: int, code: str, message: str, details: dict | None = None, headers: dict[str, str] | None = None
+) -> JSONResponse:
+    body = {"error": {"code": code, "message": message, "details": details or {}, "request_id": request_id_var.get()}}
     return JSONResponse(status_code=status, content=body, headers=headers)
 
 
@@ -32,8 +32,10 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-        problems = [{"field": ".".join(str(p) for p in e.get("loc", []) if p != "body"), "message": e.get("msg")}
-                    for e in exc.errors()]
+        problems = [
+            {"field": ".".join(str(p) for p in e.get("loc", []) if p != "body"), "message": e.get("msg")}
+            for e in exc.errors()
+        ]
         return _envelope(422, "request_validation_failed", "The request is invalid", {"problems": problems})
 
     @app.exception_handler(StarletteHTTPException)
@@ -43,5 +45,4 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
         log.exception("Unhandled error on %s %s", request.method, request.url.path)
-        return _envelope(500, "internal_error",
-                         "An unexpected error occurred. Quote the request id when reporting it.")
+        return _envelope(500, "internal_error", "An unexpected error occurred. Quote the request id when reporting it.")

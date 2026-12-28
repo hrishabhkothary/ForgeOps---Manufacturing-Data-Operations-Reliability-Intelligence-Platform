@@ -9,8 +9,11 @@ from forgeops.ui.components import call, can, header, is_admin, partner_codes, t
 
 
 def render() -> None:
-    header("System Settings", "Your profile and permissions; administrators also manage users, SLA policies and "
-                              "view system configuration (secrets are never displayed).")
+    header(
+        "System Settings",
+        "Your profile and permissions; administrators also manage users, SLA policies and "
+        "view system configuration (secrets are never displayed).",
+    )
     names = ["My profile", "AI provider"] + (["System", "SLA policies", "Users", "Roles"] if is_admin() else [])
     tabs = st.tabs(names)
     with tabs[0]:
@@ -22,8 +25,10 @@ def render() -> None:
     with tabs[1]:
         if can("resolveiq:use"):
             st.json(call(lambda: api.get("/api/v1/resolveiq/status")) or {})
-            st.caption("Change the provider in .env (FORGEOPS_LLM_PROVIDER, FORGEOPS_ANTHROPIC_MODEL) and restart the "
-                       "API. API keys are read from the environment only and are never shown here.")
+            st.caption(
+                "Change the provider in .env (FORGEOPS_LLM_PROVIDER, FORGEOPS_ANTHROPIC_MODEL) and restart the "
+                "API. API keys are read from the environment only and are never shown here."
+            )
         else:
             st.info("Your role does not use ResolveIQ.")
     if not is_admin():
@@ -35,8 +40,9 @@ def render() -> None:
             c[0].metric("ForgeOps", info["version"], border=True)
             c[1].metric("PostgreSQL", info["postgresql"], border=True)
             c[2].metric("Schema revision", info["schema_revision"], border=True)
-            c[3].metric("Seed", f"{info['seed']['profile']} / {info['seed']['seed']}" if info["seed"] else "none",
-                        border=True)
+            c[3].metric(
+                "Seed", f"{info['seed']['profile']} / {info['seed']['seed']}" if info["seed"] else "none", border=True
+            )
             if info["configuration_problems"]:
                 for p in info["configuration_problems"]:
                     st.error(p)
@@ -48,17 +54,25 @@ def render() -> None:
         policies = call(lambda: api.get("/api/v1/incidents/sla-policies")) or []
         for p in policies:
             with st.form(f"sla_{p['severity']}", border=True):
-                st.markdown(f"**{p['severity']} - {p['name']}**  \n<span class='fo-muted'>{p['description']}</span>",
-                            unsafe_allow_html=True)
+                st.markdown(
+                    f"**{p['severity']} - {p['name']}**  \n<span class='fo-muted'>{p['description']}</span>",
+                    unsafe_allow_html=True,
+                )
                 c = st.columns(3)
                 resp = c[0].number_input("Response (min)", 1, 43200, int(p["response_minutes"]))
                 res = c[1].number_input("Resolution (min)", 2, 129600, int(p["resolution_minutes"]))
                 esc = c[2].number_input("Escalate after (min)", 1, 129600, int(p["escalation_after_minutes"]))
                 if st.form_submit_button("Save"):
-                    out = call(lambda p=p, resp=resp, res=res, esc=esc: api.put(
-                        f"/api/v1/admin/sla-policies/{p['severity']}",
-                        {"response_minutes": int(resp), "resolution_minutes": int(res),
-                         "escalation_after_minutes": int(esc)}))
+                    out = call(
+                        lambda p=p, resp=resp, res=res, esc=esc: api.put(
+                            f"/api/v1/admin/sla-policies/{p['severity']}",
+                            {
+                                "response_minutes": int(resp),
+                                "resolution_minutes": int(res),
+                                "escalation_after_minutes": int(esc),
+                            },
+                        )
+                    )
                     if out:
                         st.success(out["note"])
     with tabs[4]:
@@ -73,12 +87,23 @@ def render() -> None:
             c2 = st.columns(3)
             role = c2[0].selectbox("Role", ["TECHNICAL_ANALYST", "OPERATIONS_VIEWER", "PARTNER_VIEWER", "ADMIN"])
             partner = c2[1].selectbox("Partner (partner viewers)", ["-", *partner_codes()])
-            password = c2[2].text_input("Initial password", type="password",
-                                        help="12+ characters, three of: lower, upper, digit, symbol")
+            password = c2[2].text_input(
+                "Initial password", type="password", help="12+ characters, three of: lower, upper, digit, symbol"
+            )
             if st.form_submit_button("Create"):
-                out = call(lambda: api.post("/api/v1/admin/users", {
-                    "username": username, "full_name": full_name, "email": email, "role": role, "password": password,
-                    "partner_code": None if partner == "-" else partner}))
+                out = call(
+                    lambda: api.post(
+                        "/api/v1/admin/users",
+                        {
+                            "username": username,
+                            "full_name": full_name,
+                            "email": email,
+                            "role": role,
+                            "password": password,
+                            "partner_code": None if partner == "-" else partner,
+                        },
+                    )
+                )
                 if out:
                     st.success(f"User {out['username']} created.")
         with st.form("st_upd_user", border=True):
@@ -89,8 +114,11 @@ def render() -> None:
             unlock = c[2].checkbox("Unlock account")
             new_pw = c[3].text_input("New password", type="password")
             if st.form_submit_button("Update"):
-                body = {"unlock": unlock, "password": new_pw or None,
-                        "is_active": None if active == "(unchanged)" else active == "active"}
+                body = {
+                    "unlock": unlock,
+                    "password": new_pw or None,
+                    "is_active": None if active == "(unchanged)" else active == "active",
+                }
                 if call(lambda: api.patch(f"/api/v1/admin/users/{who}", body)):
                     st.success("Updated.")
     with tabs[5]:

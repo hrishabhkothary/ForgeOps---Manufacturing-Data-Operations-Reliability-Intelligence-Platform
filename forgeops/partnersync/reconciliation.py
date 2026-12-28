@@ -75,8 +75,9 @@ class ReconItem:
     details: dict[str, Any]
 
 
-def _filters(alias_partner: str, alias_fac: str, partner_code: str | None, facility_code: str | None,
-             params: dict[str, Any]) -> str:
+def _filters(
+    alias_partner: str, alias_fac: str, partner_code: str | None, facility_code: str | None, params: dict[str, Any]
+) -> str:
     sql = ""
     if partner_code:
         sql += f" AND {alias_partner}.partner_code = :partner_code"
@@ -87,19 +88,32 @@ def _filters(alias_partner: str, alias_fac: str, partner_code: str | None, facil
     return sql
 
 
-def _partner_vs_internal(session: Session, start: date, end: date, partner_code: str | None,
-                         facility_code: str | None) -> list[ReconItem]:
-    summary_partners = list(session.scalars(
-        select(ManufacturingPartner.partner_code).join(IntegrationSchema,
-                                                       IntegrationSchema.partner_id == ManufacturingPartner.id)
-        .where(IntegrationSchema.record_type == RecordType.PRODUCTION_SUMMARY,
-               IntegrationSchema.status.in_([SchemaStatus.ACTIVE, SchemaStatus.DEPRECATED])).distinct()))
+def _partner_vs_internal(
+    session: Session, start: date, end: date, partner_code: str | None, facility_code: str | None
+) -> list[ReconItem]:
+    summary_partners = list(
+        session.scalars(
+            select(ManufacturingPartner.partner_code)
+            .join(IntegrationSchema, IntegrationSchema.partner_id == ManufacturingPartner.id)
+            .where(
+                IntegrationSchema.record_type == RecordType.PRODUCTION_SUMMARY,
+                IntegrationSchema.status.in_([SchemaStatus.ACTIVE, SchemaStatus.DEPRECATED]),
+            )
+            .distinct()
+        )
+    )
     if partner_code and partner_code not in summary_partners:
-        raise ValidationFailedError(f"Partner {partner_code} does not send production summaries; use "
-                                    "EXPECTED_VS_RECEIVED_EVENTS instead")
-    params: dict[str, Any] = {"start": start, "end": end, "start_ts": day_start(start) - timedelta(days=1),
-                              "end_ts": day_start(end) + timedelta(days=2), "partners": summary_partners,
-                              "as_of": utcnow()}
+        raise ValidationFailedError(
+            f"Partner {partner_code} does not send production summaries; use EXPECTED_VS_RECEIVED_EVENTS instead"
+        )
+    params: dict[str, Any] = {
+        "start": start,
+        "end": end,
+        "start_ts": day_start(start) - timedelta(days=1),
+        "end_ts": day_start(end) + timedelta(days=2),
+        "partners": summary_partners,
+        "as_of": utcnow(),
+    }
     pf = _filters("p", "f", partner_code, facility_code, params)
     sql = text(f"""
         WITH partner_side AS (
@@ -143,18 +157,31 @@ def _partner_vs_internal(session: Session, start: date, end: date, partner_code:
         pv = float(r["partner_qty"]) if r["partner_qty"] is not None else None
         iv = float(r["internal_qty"]) if r["internal_qty"] is not None else None
         outcome = classify_quantity(pv, iv)
-        items.append(ReconItem(
-            key=f"{r['facility_code']}|{r['line_code']}|{r['work_order_number']}|{r['production_date']}",
-            outcome=outcome, partner_value=pv, internal_value=iv, facility_code=r["facility_code"],
-            details={"production_date": str(r["production_date"]), "partner_scrap": r["partner_scrap"],
-                     "report_rows": r["report_rows"]}))
+        items.append(
+            ReconItem(
+                key=f"{r['facility_code']}|{r['line_code']}|{r['work_order_number']}|{r['production_date']}",
+                outcome=outcome,
+                partner_value=pv,
+                internal_value=iv,
+                facility_code=r["facility_code"],
+                details={
+                    "production_date": str(r["production_date"]),
+                    "partner_scrap": r["partner_scrap"],
+                    "report_rows": r["report_rows"],
+                },
+            )
+        )
     return items
 
 
-def _manifest_vs_registry(session: Session, start: date, end: date, partner_code: str | None,
-                          facility_code: str | None) -> list[ReconItem]:
-    params: dict[str, Any] = {"start_ts": day_start(start), "end_ts": day_start(end) + timedelta(days=1),
-                              "as_of": utcnow()}
+def _manifest_vs_registry(
+    session: Session, start: date, end: date, partner_code: str | None, facility_code: str | None
+) -> list[ReconItem]:
+    params: dict[str, Any] = {
+        "start_ts": day_start(start),
+        "end_ts": day_start(end) + timedelta(days=1),
+        "as_of": utcnow(),
+    }
     pf = " AND p.partner_code = :partner_code" if partner_code else ""
     if partner_code:
         params["partner_code"] = partner_code
@@ -198,19 +225,33 @@ def _manifest_vs_registry(session: Session, start: date, end: date, partner_code
             outcome = ReconOutcome.MISMATCHED
         else:
             outcome = ReconOutcome.MATCHED
-        items.append(ReconItem(key=key, outcome=outcome, partner_value=None, internal_value=None,
-                               facility_code=r["facility_code"],
-                               details={"serial_number": r["serial_number"], "manifest_batch": r["manifest_batch"],
-                                        "manifest_partner": r["manifest_partner"],
-                                        "registry_batch": r["registry_batch"],
-                                        "registry_partner": r["registry_partner"]}))
+        items.append(
+            ReconItem(
+                key=key,
+                outcome=outcome,
+                partner_value=None,
+                internal_value=None,
+                facility_code=r["facility_code"],
+                details={
+                    "serial_number": r["serial_number"],
+                    "manifest_batch": r["manifest_batch"],
+                    "manifest_partner": r["manifest_partner"],
+                    "registry_batch": r["registry_batch"],
+                    "registry_partner": r["registry_partner"],
+                },
+            )
+        )
     return items
 
 
-def _production_vs_shipment(session: Session, start: date, end: date, partner_code: str | None,
-                            facility_code: str | None) -> list[ReconItem]:
-    params: dict[str, Any] = {"start_ts": day_start(start), "end_ts": day_start(end) + timedelta(days=1),
-                              "as_of": utcnow()}
+def _production_vs_shipment(
+    session: Session, start: date, end: date, partner_code: str | None, facility_code: str | None
+) -> list[ReconItem]:
+    params: dict[str, Any] = {
+        "start_ts": day_start(start),
+        "end_ts": day_start(end) + timedelta(days=1),
+        "as_of": utcnow(),
+    }
     pf = _filters("p", "f", partner_code, facility_code, params)
     sql = text(f"""
         WITH shipped AS (
@@ -240,19 +281,31 @@ def _production_vs_shipment(session: Session, start: date, end: date, partner_co
         outcome = ReconOutcome.MATCHED if shipped == completed else ReconOutcome.MISMATCHED
         if completed == 0 and shipped > 0:
             outcome = ReconOutcome.MISSING_INTERNAL
-        items.append(ReconItem(
-            key=r["batch_number"], outcome=outcome, partner_value=shipped, internal_value=completed,
-            facility_code=r["facility_code"],
-            details={"work_order": r["work_order_number"], "shipments": r["shipments"],
-                     "planned": r["planned_quantity"], "scrap": r["scrap_quantity"],
-                     "good_devices": r["good_devices"],
-                     "direction": "OVER_SHIPPED" if shipped > completed else (
-                         "UNDER_SHIPPED" if shipped < completed else "BALANCED")}))
+        items.append(
+            ReconItem(
+                key=r["batch_number"],
+                outcome=outcome,
+                partner_value=shipped,
+                internal_value=completed,
+                facility_code=r["facility_code"],
+                details={
+                    "work_order": r["work_order_number"],
+                    "shipments": r["shipments"],
+                    "planned": r["planned_quantity"],
+                    "scrap": r["scrap_quantity"],
+                    "good_devices": r["good_devices"],
+                    "direction": "OVER_SHIPPED"
+                    if shipped > completed
+                    else ("UNDER_SHIPPED" if shipped < completed else "BALANCED"),
+                },
+            )
+        )
     return items
 
 
-def _expected_vs_received(session: Session, start: date, end: date, partner_code: str | None,
-                          facility_code: str | None) -> list[ReconItem]:
+def _expected_vs_received(
+    session: Session, start: date, end: date, partner_code: str | None, facility_code: str | None
+) -> list[ReconItem]:
     as_of = utcnow()
     today = as_of.date()
     params: dict[str, Any] = {"start": start, "end": min(end, today - timedelta(days=1)), "as_of": as_of}
@@ -309,14 +362,25 @@ def _expected_vs_received(session: Session, start: date, end: date, partner_code
             outcome = ReconOutcome.MATCHED
         else:
             outcome = ReconOutcome.MISSING_INTERNAL
-        items.append(ReconItem(
-            key=r["batch_number"], outcome=outcome, partner_value=float(expected), internal_value=float(received),
-            facility_code=r["facility_code"],
-            details={"production_date": str(r["production_date"]), "line": r["line_code"],
-                     "work_order": r["work_order_number"], "devices_seen": r["devices"],
-                     "partner_reported_units": r["reported_completed"], "raw_events": r["received_raw"],
-                     "missing_events": max(0, expected - received),
-                     "duplicate_events": int(r["received_raw"]) - received}))
+        items.append(
+            ReconItem(
+                key=r["batch_number"],
+                outcome=outcome,
+                partner_value=float(expected),
+                internal_value=float(received),
+                facility_code=r["facility_code"],
+                details={
+                    "production_date": str(r["production_date"]),
+                    "line": r["line_code"],
+                    "work_order": r["work_order_number"],
+                    "devices_seen": r["devices"],
+                    "partner_reported_units": r["reported_completed"],
+                    "raw_events": r["received_raw"],
+                    "missing_events": max(0, expected - received),
+                    "duplicate_events": int(r["received_raw"]) - received,
+                },
+            )
+        )
     return items
 
 
@@ -328,8 +392,15 @@ RUNNERS = {
 }
 
 
-def compute(session: Session, recon_type: ReconType, start: date, end: date, *, partner_code: str | None = None,
-            facility_code: str | None = None) -> dict[str, Any]:
+def compute(
+    session: Session,
+    recon_type: ReconType,
+    start: date,
+    end: date,
+    *,
+    partner_code: str | None = None,
+    facility_code: str | None = None,
+) -> dict[str, Any]:
     """Run a reconciliation without persisting it (read-only; used by ResolveIQ previews)."""
     if end < start:
         raise ValidationFailedError("period_end must not be before period_start")
@@ -343,49 +414,100 @@ def compute(session: Session, recon_type: ReconType, start: date, end: date, *, 
     partner_total = sum(i.partner_value or 0 for i in items)
     internal_total = sum(i.internal_value or 0 for i in items)
     return {
-        "recon_type": recon_type.value, "description": RECON_DESCRIPTIONS[recon_type],
-        "period_start": start, "period_end": end, "partner_code": partner_code, "facility_code": facility_code,
-        "total_checked": total, "matched": matched,
+        "recon_type": recon_type.value,
+        "description": RECON_DESCRIPTIONS[recon_type],
+        "period_start": start,
+        "period_end": end,
+        "partner_code": partner_code,
+        "facility_code": facility_code,
+        "total_checked": total,
+        "matched": matched,
         "missing": counts[ReconOutcome.MISSING_INTERNAL] + counts[ReconOutcome.MISSING_PARTNER],
         "missing_internal": counts[ReconOutcome.MISSING_INTERNAL],
         "missing_partner": counts[ReconOutcome.MISSING_PARTNER],
-        "duplicate": counts[ReconOutcome.DUPLICATE], "mismatched": counts[ReconOutcome.MISMATCHED],
+        "duplicate": counts[ReconOutcome.DUPLICATE],
+        "mismatched": counts[ReconOutcome.MISMATCHED],
         "reconciliation_pct": pct,
-        "partner_value_total": partner_total, "internal_value_total": internal_total,
+        "partner_value_total": partner_total,
+        "internal_value_total": internal_total,
         "exceptions": [i.__dict__ | {"outcome": i.outcome.value} for i in items if i.outcome != ReconOutcome.MATCHED],
     }
 
 
-def run_reconciliation(session: Session, actor: Principal, recon_type: ReconType, start: date, end: date, *,
-                       partner_code: str | None = None, facility_code: str | None = None) -> ReconciliationRun:
+def run_reconciliation(
+    session: Session,
+    actor: Principal,
+    recon_type: ReconType,
+    start: date,
+    end: date,
+    *,
+    partner_code: str | None = None,
+    facility_code: str | None = None,
+) -> ReconciliationRun:
     actor.require(Permission.RECONCILIATION_RUN)
     result = compute(session, recon_type, start, end, partner_code=partner_code, facility_code=facility_code)
-    partner_id = session.scalar(select(ManufacturingPartner.id).where(
-        ManufacturingPartner.partner_code == partner_code)) if partner_code else None
+    partner_id = (
+        session.scalar(select(ManufacturingPartner.id).where(ManufacturingPartner.partner_code == partner_code))
+        if partner_code
+        else None
+    )
     facility_map = {code: fid for fid, code in session.execute(select(Facility.id, Facility.facility_code))}
     run = ReconciliationRun(
-        run_uid=next_run_number(session, "REC"), recon_type=recon_type, partner_id=partner_id,
-        facility_id=facility_map.get(facility_code) if facility_code else None, period_start=start, period_end=end,
-        total_checked=result["total_checked"], matched=result["matched"], missing=result["missing"],
-        duplicate=result["duplicate"], mismatched=result["mismatched"],
-        reconciliation_pct=Decimal(str(result["reconciliation_pct"])), status=ReconRunStatus.COMPLETED,
-        executed_by=actor.username, executed_at=utcnow(),
+        run_uid=next_run_number(session, "REC"),
+        recon_type=recon_type,
+        partner_id=partner_id,
+        facility_id=facility_map.get(facility_code) if facility_code else None,
+        period_start=start,
+        period_end=end,
+        total_checked=result["total_checked"],
+        matched=result["matched"],
+        missing=result["missing"],
+        duplicate=result["duplicate"],
+        mismatched=result["mismatched"],
+        reconciliation_pct=Decimal(str(result["reconciliation_pct"])),
+        status=ReconRunStatus.COMPLETED,
+        executed_by=actor.username,
+        executed_at=utcnow(),
         parameters={"partner_code": partner_code, "facility_code": facility_code},
-        summary={k: result[k] for k in ("missing_internal", "missing_partner", "partner_value_total",
-                                         "internal_value_total", "description")},
+        summary={
+            k: result[k]
+            for k in (
+                "missing_internal",
+                "missing_partner",
+                "partner_value_total",
+                "internal_value_total",
+                "description",
+            )
+        },
     )
     session.add(run)
     session.flush()
     for item in result["exceptions"][:MAX_STORED_ITEMS]:
         pv, iv = item["partner_value"], item["internal_value"]
-        session.add(ReconciliationItem(
-            run_id=run.id, item_key=item["key"][:160], outcome=ReconOutcome(item["outcome"]),
-            partner_value=Decimal(str(pv)) if pv is not None else None,
-            internal_value=Decimal(str(iv)) if iv is not None else None,
-            difference=Decimal(str((pv or 0) - (iv or 0))) if pv is not None or iv is not None else None,
-            facility_id=facility_map.get(item["facility_code"]), details=item["details"]))
-    record_audit(session, actor=actor, action="reconciliation.run", entity_type="reconciliation_run",
-                 entity_id=run.run_uid, details={"type": recon_type.value, "pct": result["reconciliation_pct"],
-                                                 "checked": result["total_checked"], "partner": partner_code,
-                                                 "facility": facility_code})
+        session.add(
+            ReconciliationItem(
+                run_id=run.id,
+                item_key=item["key"][:160],
+                outcome=ReconOutcome(item["outcome"]),
+                partner_value=Decimal(str(pv)) if pv is not None else None,
+                internal_value=Decimal(str(iv)) if iv is not None else None,
+                difference=Decimal(str((pv or 0) - (iv or 0))) if pv is not None or iv is not None else None,
+                facility_id=facility_map.get(item["facility_code"]),
+                details=item["details"],
+            )
+        )
+    record_audit(
+        session,
+        actor=actor,
+        action="reconciliation.run",
+        entity_type="reconciliation_run",
+        entity_id=run.run_uid,
+        details={
+            "type": recon_type.value,
+            "pct": result["reconciliation_pct"],
+            "checked": result["total_checked"],
+            "partner": partner_code,
+            "facility": facility_code,
+        },
+    )
     return run

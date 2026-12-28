@@ -39,11 +39,19 @@ from forgeops.db.models import DataQualityFinding, DataQualityRule, DataQualityR
 from forgeops.quality.rules import RULES, RULES_BY_CODE, Violation
 from forgeops.security.rbac import SYSTEM_PRINCIPAL, Permission, Principal
 
-DQ_TO_TICKET_SEVERITY = {DqSeverity.CRITICAL: Severity.SEV2, DqSeverity.HIGH: Severity.SEV3,
-                         DqSeverity.MEDIUM: Severity.SEV3, DqSeverity.LOW: Severity.SEV4}
-RULE_CATEGORY = {"DQ-001": TicketCategory.SERIAL_NUMBER, "DQ-005": TicketCategory.EVENT_SEQUENCE,
-                 "DQ-009": TicketCategory.SHIPMENT_DISCREPANCY, "DQ-012": TicketCategory.FIRMWARE,
-                 "DQ-013": TicketCategory.SERIAL_NUMBER}
+DQ_TO_TICKET_SEVERITY = {
+    DqSeverity.CRITICAL: Severity.SEV2,
+    DqSeverity.HIGH: Severity.SEV3,
+    DqSeverity.MEDIUM: Severity.SEV3,
+    DqSeverity.LOW: Severity.SEV4,
+}
+RULE_CATEGORY = {
+    "DQ-001": TicketCategory.SERIAL_NUMBER,
+    "DQ-005": TicketCategory.EVENT_SEQUENCE,
+    "DQ-009": TicketCategory.SHIPMENT_DISCREPANCY,
+    "DQ-012": TicketCategory.FIRMWARE,
+    "DQ-013": TicketCategory.SERIAL_NUMBER,
+}
 
 
 def fingerprint(rule_code: str, key: str) -> str:
@@ -56,16 +64,25 @@ def sync_rule_catalog(session: Session) -> int:
     added = 0
     for r in RULES:
         if r.code not in existing:
-            session.add(DataQualityRule(rule_code=r.code, name=r.name, description=r.description,
-                                        entity_type=r.entity_type, default_severity=r.severity,
-                                        parameters=r.parameters, auto_create_incident=r.auto_create_incident))
+            session.add(
+                DataQualityRule(
+                    rule_code=r.code,
+                    name=r.name,
+                    description=r.description,
+                    entity_type=r.entity_type,
+                    default_severity=r.severity,
+                    parameters=r.parameters,
+                    auto_create_incident=r.auto_create_incident,
+                )
+            )
             added += 1
     session.flush()
     return added
 
 
-def evaluate_rules(session: Session, rule_codes: list[str] | None = None, *, now: datetime | None = None) -> dict[
-        str, tuple[DataQualityRule | None, list[Violation], int]]:
+def evaluate_rules(
+    session: Session, rule_codes: list[str] | None = None, *, now: datetime | None = None
+) -> dict[str, tuple[DataQualityRule | None, list[Violation], int]]:
     """Run detectors only (read-only). Returns {code: (rule row, violations, duration_ms)}."""
     now = now or utcnow()
     rows = {r.rule_code: r for r in session.scalars(select(DataQualityRule))}
@@ -83,14 +100,24 @@ def evaluate_rules(session: Session, rule_codes: list[str] | None = None, *, now
     return results
 
 
-def run_data_quality(session: Session, *, rule_codes: list[str] | None = None, triggered_by: str = "system",
-                     actor: Principal | None = None, create_incidents: bool = True) -> dict[str, Any]:
+def run_data_quality(
+    session: Session,
+    *,
+    rule_codes: list[str] | None = None,
+    triggered_by: str = "system",
+    actor: Principal | None = None,
+    create_incidents: bool = True,
+) -> dict[str, Any]:
     actor = actor or SYSTEM_PRINCIPAL
     actor.require(Permission.DQ_RUN)
     sync_rule_catalog(session)
     now = utcnow()
-    run = DataQualityRun(run_uid=next_run_number(session, "DQR"), started_at=now, triggered_by=triggered_by[:80],
-                         status=DqRunStatus.COMPLETED)
+    run = DataQualityRun(
+        run_uid=next_run_number(session, "DQR"),
+        started_at=now,
+        triggered_by=triggered_by[:80],
+        status=DqRunStatus.COMPLETED,
+    )
     session.add(run)
     session.flush()
     results = evaluate_rules(session, rule_codes, now=now)
@@ -102,17 +129,33 @@ def run_data_quality(session: Session, *, rule_codes: list[str] | None = None, t
         stats = {"violations": len(violations), "new": 0, "reopened": 0, "duration_ms": duration}
         for v in violations:
             fp = fingerprint(code, v.fingerprint_key)
-            finding = session.scalar(select(DataQualityFinding).where(
-                DataQualityFinding.rule_id == rule.id, DataQualityFinding.fingerprint == fp))
+            finding = session.scalar(
+                select(DataQualityFinding).where(
+                    DataQualityFinding.rule_id == rule.id, DataQualityFinding.fingerprint == fp
+                )
+            )
             severity = v.severity or rule.default_severity
             if finding is None:
                 finding = DataQualityFinding(
-                    finding_number=next_finding_number(session), rule_id=rule.id, first_run_id=run.id,
-                    last_run_id=run.id, severity=severity, entity_type=v.entity_type, entity_ref=v.entity_ref[:160],
-                    affected_record_refs=v.affected_refs[:200], affected_count=v.affected_count,
-                    partner_id=v.partner_id, facility_id=v.facility_id, summary=v.summary[:400],
-                    evidence=_jsonable(v.evidence), fingerprint=fp, status=FindingStatus.OPEN, detected_at=now,
-                    last_seen_at=now, occurrence_count=1)
+                    finding_number=next_finding_number(session),
+                    rule_id=rule.id,
+                    first_run_id=run.id,
+                    last_run_id=run.id,
+                    severity=severity,
+                    entity_type=v.entity_type,
+                    entity_ref=v.entity_ref[:160],
+                    affected_record_refs=v.affected_refs[:200],
+                    affected_count=v.affected_count,
+                    partner_id=v.partner_id,
+                    facility_id=v.facility_id,
+                    summary=v.summary[:400],
+                    evidence=_jsonable(v.evidence),
+                    fingerprint=fp,
+                    status=FindingStatus.OPEN,
+                    detected_at=now,
+                    last_seen_at=now,
+                    occurrence_count=1,
+                )
                 session.add(finding)
                 session.flush()
                 new += 1
@@ -134,8 +177,9 @@ def run_data_quality(session: Session, *, rule_codes: list[str] | None = None, t
                 # Historical violations that remain visible after resolution do not flap back open.
                 if finding.status == FindingStatus.RESOLVED and grew:
                     finding.status = FindingStatus.OPEN
-                    finding.resolution_notes = ((finding.resolution_notes or "") +
-                                                f"\nRe-opened by {run.run_uid}: new occurrences detected.").strip()
+                    finding.resolution_notes = (
+                        (finding.resolution_notes or "") + f"\nRe-opened by {run.run_uid}: new occurrences detected."
+                    ).strip()
                     reopened += 1
                     stats["reopened"] += 1
                 elif finding.status in OPEN_FINDING_STATUSES:
@@ -147,11 +191,23 @@ def run_data_quality(session: Session, *, rule_codes: list[str] | None = None, t
     run.findings_reopened = reopened
     run.findings_still_open = still_open
     run.details = {"rules": details, "incidents_created": incidents_created}
-    record_audit(session, actor=actor, action="dq.run", entity_type="dq_run", entity_id=run.run_uid,
-                 details={"rules": len(results), "new": new, "reopened": reopened, "incidents": incidents_created})
-    return {"run_uid": run.run_uid, "rules_executed": len(results), "findings_new": new,
-            "findings_reopened": reopened, "findings_still_open": still_open, "incidents_created": incidents_created,
-            "rules": details}
+    record_audit(
+        session,
+        actor=actor,
+        action="dq.run",
+        entity_type="dq_run",
+        entity_id=run.run_uid,
+        details={"rules": len(results), "new": new, "reopened": reopened, "incidents": incidents_created},
+    )
+    return {
+        "run_uid": run.run_uid,
+        "rules_executed": len(results),
+        "findings_new": new,
+        "findings_reopened": reopened,
+        "findings_still_open": still_open,
+        "incidents_created": incidents_created,
+        "rules": details,
+    }
 
 
 def _jsonable(value: Any) -> Any:
@@ -169,34 +225,60 @@ def _jsonable(value: Any) -> Any:
 def _raise_incident(session: Session, rule: DataQualityRule, finding: DataQualityFinding) -> str | None:
     from forgeops.core import incidents
 
-    partner_code = session.scalar(select(ManufacturingPartner.partner_code).where(
-        ManufacturingPartner.id == finding.partner_id)) if finding.partner_id else None
-    facility_code = session.scalar(select(Facility.facility_code).where(
-        Facility.id == finding.facility_id)) if finding.facility_id else None
+    partner_code = (
+        session.scalar(select(ManufacturingPartner.partner_code).where(ManufacturingPartner.id == finding.partner_id))
+        if finding.partner_id
+        else None
+    )
+    facility_code = (
+        session.scalar(select(Facility.facility_code).where(Facility.id == finding.facility_id))
+        if finding.facility_id
+        else None
+    )
     key = f"DQ|{rule.rule_code}|{partner_code or '-'}|{facility_code or '-'}"
     existing = incidents.open_ticket_for_recurrence(session, key)
     if existing is not None:
-        incidents.add_note(session, SYSTEM_PRINCIPAL, existing.ticket_number,
-                           f"Data-quality rule {rule.rule_code} raised a further finding {finding.finding_number}: "
-                           f"{finding.summary}")
+        incidents.add_note(
+            session,
+            SYSTEM_PRINCIPAL,
+            existing.ticket_number,
+            f"Data-quality rule {rule.rule_code} raised a further finding {finding.finding_number}: {finding.summary}",
+        )
         number = existing.ticket_number
     else:
         ticket = incidents.create_ticket(
-            session, SYSTEM_PRINCIPAL, title=f"{rule.name}: {finding.entity_ref}"[:200],
-            description=(f"Automatically raised by data-quality rule {rule.rule_code} ({rule.name}).\n\n"
-                         f"Finding {finding.finding_number}: {finding.summary}\n\nRule definition: "
-                         f"{rule.description}"),
+            session,
+            SYSTEM_PRINCIPAL,
+            title=f"{rule.name}: {finding.entity_ref}"[:200],
+            description=(
+                f"Automatically raised by data-quality rule {rule.rule_code} ({rule.name}).\n\n"
+                f"Finding {finding.finding_number}: {finding.summary}\n\nRule definition: "
+                f"{rule.description}"
+            ),
             category=RULE_CATEGORY.get(rule.rule_code, TicketCategory.DATA_QUALITY),
-            severity=DQ_TO_TICKET_SEVERITY[DqSeverity(finding.severity)], source=TicketSource.DATA_QUALITY,
-            partner_code=partner_code, facility_code=facility_code, recurrence_key=key,
-            incident=incidents.IncidentInfo(impact_summary=finding.summary, affected_records=finding.affected_count,
-                                            impact_started_at=finding.detected_at,
-                                            detection_method=DetectionMethod.DATA_QUALITY_RULE,
-                                            affected_systems=["Data Quality Engine"]))
+            severity=DQ_TO_TICKET_SEVERITY[DqSeverity(finding.severity)],
+            source=TicketSource.DATA_QUALITY,
+            partner_code=partner_code,
+            facility_code=facility_code,
+            recurrence_key=key,
+            incident=incidents.IncidentInfo(
+                impact_summary=finding.summary,
+                affected_records=finding.affected_count,
+                impact_started_at=finding.detected_at,
+                detection_method=DetectionMethod.DATA_QUALITY_RULE,
+                affected_systems=["Data Quality Engine"],
+            ),
+        )
         number = ticket.ticket_number
-    incidents.add_evidence(session, SYSTEM_PRINCIPAL, number, evidence_type=EvidenceType.DQ_FINDING,
-                           reference=finding.finding_number, title=f"{rule.rule_code} finding {finding.finding_number}",
-                           description=finding.summary)
+    incidents.add_evidence(
+        session,
+        SYSTEM_PRINCIPAL,
+        number,
+        evidence_type=EvidenceType.DQ_FINDING,
+        reference=finding.finding_number,
+        title=f"{rule.rule_code} finding {finding.finding_number}",
+        description=finding.summary,
+    )
     ticket_id = incidents.get_ticket(session, number, SYSTEM_PRINCIPAL).id
     finding.ticket_id = ticket_id
     if finding.status == FindingStatus.OPEN:
@@ -206,8 +288,12 @@ def _raise_incident(session: Session, rule: DataQualityRule, finding: DataQualit
 
 # ----------------------------------------------------------------------------- finding lifecycle
 FINDING_TRANSITIONS = {
-    FindingStatus.OPEN: {FindingStatus.ACKNOWLEDGED, FindingStatus.IN_PROGRESS, FindingStatus.RESOLVED,
-                         FindingStatus.FALSE_POSITIVE},
+    FindingStatus.OPEN: {
+        FindingStatus.ACKNOWLEDGED,
+        FindingStatus.IN_PROGRESS,
+        FindingStatus.RESOLVED,
+        FindingStatus.FALSE_POSITIVE,
+    },
     FindingStatus.ACKNOWLEDGED: {FindingStatus.IN_PROGRESS, FindingStatus.RESOLVED, FindingStatus.FALSE_POSITIVE},
     FindingStatus.IN_PROGRESS: {FindingStatus.RESOLVED, FindingStatus.FALSE_POSITIVE, FindingStatus.ACKNOWLEDGED},
     FindingStatus.RESOLVED: {FindingStatus.OPEN},
@@ -222,8 +308,9 @@ def get_finding(session: Session, principal: Principal, number: str) -> DataQual
     return finding
 
 
-def update_finding(session: Session, actor: Principal, number: str, status: FindingStatus,
-                   note: str | None = None) -> DataQualityFinding:
+def update_finding(
+    session: Session, actor: Principal, number: str, status: FindingStatus, note: str | None = None
+) -> DataQualityFinding:
     actor.require(Permission.DQ_MANAGE)
     finding = get_finding(session, actor, number)
     current = FindingStatus(finding.status)
@@ -238,8 +325,14 @@ def update_finding(session: Session, actor: Principal, number: str, status: Find
         finding.resolution_notes = note.strip()
     elif note:
         finding.resolution_notes = ((finding.resolution_notes or "") + "\n" + note.strip()).strip()
-    record_audit(session, actor=actor, action="dq.finding.update", entity_type="dq_finding", entity_id=number,
-                 details={"from": current.value, "to": status.value})
+    record_audit(
+        session,
+        actor=actor,
+        action="dq.finding.update",
+        entity_type="dq_finding",
+        entity_id=number,
+        details={"from": current.value, "to": status.value},
+    )
     return finding
 
 
@@ -260,12 +353,20 @@ def verify_finding(session: Session, actor: Principal, number: str) -> dict[str,
         finding.status = FindingStatus.RESOLVED
         finding.resolved_by = actor.username
         finding.resolved_at = now
-        finding.resolution_notes = ((finding.resolution_notes or "") +
-                                    f"\nVerified {now:%Y-%m-%d %H:%M} UTC: {rule.rule_code} re-run no longer "
-                                    f"reproduces the violation.").strip()
+        finding.resolution_notes = (
+            (finding.resolution_notes or "")
+            + f"\nVerified {now:%Y-%m-%d %H:%M} UTC: {rule.rule_code} re-run no longer "
+            f"reproduces the violation."
+        ).strip()
         message = f"{number} verified as fixed ({previous.value} -> RESOLVED)"
-    record_audit(session, actor=actor, action="dq.finding.verify", entity_type="dq_finding", entity_id=number,
-                 details={"still_present": still})
+    record_audit(
+        session,
+        actor=actor,
+        action="dq.finding.verify",
+        entity_type="dq_finding",
+        entity_id=number,
+        details={"still_present": still},
+    )
     return {"finding_number": number, "still_present": still, "status": finding.status.value, "message": message}
 
 
@@ -273,11 +374,18 @@ def finding_trend(session: Session, principal: Principal, days: int = 30) -> lis
     from datetime import timedelta
 
     start = utcnow() - timedelta(days=days)
-    stmt = (select(func.date_trunc("day", DataQualityFinding.detected_at).label("day"), DataQualityRule.rule_code,
-                   DataQualityFinding.severity, func.count())
-            .join(DataQualityRule, DataQualityRule.id == DataQualityFinding.rule_id)
-            .where(DataQualityFinding.detected_at >= start)
-            .group_by("day", DataQualityRule.rule_code, DataQualityFinding.severity).order_by("day"))
+    stmt = (
+        select(
+            func.date_trunc("day", DataQualityFinding.detected_at).label("day"),
+            DataQualityRule.rule_code,
+            DataQualityFinding.severity,
+            func.count(),
+        )
+        .join(DataQualityRule, DataQualityRule.id == DataQualityFinding.rule_id)
+        .where(DataQualityFinding.detected_at >= start)
+        .group_by("day", DataQualityRule.rule_code, DataQualityFinding.severity)
+        .order_by("day")
+    )
     if principal.partner_scope is not None:
         stmt = stmt.where(DataQualityFinding.partner_id == principal.partner_scope)
     return [{"day": d, "rule_code": c, "severity": s.value, "findings": n} for d, c, s, n in session.execute(stmt)]

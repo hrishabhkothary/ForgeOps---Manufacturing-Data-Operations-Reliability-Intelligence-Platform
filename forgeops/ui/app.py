@@ -50,15 +50,30 @@ else:
     catalog = {
         "Operations": [
             ("dashboard:read", overview.render, "Overview", ":material/dashboard:", "overview"),
-            ("manufacturing:read", manufacturing.render, "Manufacturing Operations", ":material/factory:",
-             "manufacturing"),
-            ("manufacturing:read", explorer.render, "Production Data Explorer", ":material/travel_explore:",
-             "explorer"),
+            (
+                "manufacturing:read",
+                manufacturing.render,
+                "Manufacturing Operations",
+                ":material/factory:",
+                "manufacturing",
+            ),
+            (
+                "manufacturing:read",
+                explorer.render,
+                "Production Data Explorer",
+                ":material/travel_explore:",
+                "explorer",
+            ),
         ],
         "PartnerSync": [
             ("partnersync:read", integrations.render, "Partner Integrations", ":material/hub:", "integrations"),
-            ("reconciliation:read", reconciliation.render, "Data Reconciliation", ":material/balance:",
-             "reconciliation"),
+            (
+                "reconciliation:read",
+                reconciliation.render,
+                "Data Reconciliation",
+                ":material/balance:",
+                "reconciliation",
+            ),
         ],
         "Support": [
             ("incidents:read", incidents.render, "Incident Management", ":material/support_agent:", "incidents"),
@@ -86,8 +101,10 @@ else:
         if pages:
             nav[section] = pages
     with st.sidebar:
-        st.markdown(f"### 🏭 ForgeOps\n**{user['full_name']}**  \n`{user['role']}`"
-                    + (f" · partner **{user['partner_code']}**" if user.get("partner_code") else ""))
+        st.markdown(
+            f"### 🏭 ForgeOps\n**{user['full_name']}**  \n`{user['role']}`"
+            + (f" · partner **{user['partner_code']}**" if user.get("partner_code") else "")
+        )
         st.button("Sign out", on_click=_sign_out, width="stretch", icon=":material/logout:")
         st.caption("Synthetic demonstration data. All organisations are fictional.")
     st.navigation(nav).run()

@@ -66,14 +66,17 @@ def _invoke(name: str, arguments: dict[str, Any]) -> ToolOutput:
 @mcp.tool(title="Search incidents", annotations=READ_ONLY)
 def search_incidents(
     query: Annotated[str, Field(min_length=2, max_length=300, description="Problem description to search for")],
-    partner_code: PartnerCode = None, facility_code: FacilityCode = None,
+    partner_code: PartnerCode = None,
+    facility_code: FacilityCode = None,
     days: Annotated[int, Field(ge=1, le=365, description="Look-back window in days")] = 120,
     limit: Annotated[int, Field(ge=1, le=20)] = 5,
 ) -> ToolOutput:
     """Full-text search of current and historical support tickets, returning similar incidents and their documented
     resolutions. Requires permission incidents:read."""
-    return _invoke("search_incidents", {"query": query, "partner_code": partner_code, "facility_code": facility_code,
-                                        "days": days, "limit": limit})
+    return _invoke(
+        "search_incidents",
+        {"query": query, "partner_code": partner_code, "facility_code": facility_code, "days": days, "limit": limit},
+    )
 
 
 @mcp.tool(title="Get incident details", annotations=READ_ONLY)
@@ -84,37 +87,49 @@ def get_incident_details(ticket_number: TicketNumber) -> ToolOutput:
 
 
 @mcp.tool(title="Search runbooks", annotations=READ_ONLY)
-def search_runbooks(query: Annotated[str, Field(min_length=2, max_length=300)],
-                    limit: Annotated[int, Field(ge=1, le=8)] = 3) -> ToolOutput:
+def search_runbooks(
+    query: Annotated[str, Field(min_length=2, max_length=300)], limit: Annotated[int, Field(ge=1, le=8)] = 3
+) -> ToolOutput:
     """Search the operational runbook / SOP knowledge base (PostgreSQL full-text search). Requires kb:read."""
     return _invoke("search_runbooks", {"query": query, "limit": limit})
 
 
 @mcp.tool(title="Query integration logs", annotations=READ_ONLY)
-def query_integration_logs(partner_code: PartnerCode = None, facility_code: FacilityCode = None,
-                           days: Annotated[int, Field(ge=1, le=31)] = 3, only_problems: bool = True) -> ToolOutput:
+def query_integration_logs(
+    partner_code: PartnerCode = None,
+    facility_code: FacilityCode = None,
+    days: Annotated[int, Field(ge=1, le=31)] = 3,
+    only_problems: bool = True,
+) -> ToolOutput:
     """Recent ingestion runs with rejected records, dead-letter queue summary, schema-drift observations and partner API
     traffic. Requires partnersync:read."""
-    return _invoke("query_integration_logs", {"partner_code": partner_code, "facility_code": facility_code,
-                                              "days": days, "only_problems": only_problems})
+    return _invoke(
+        "query_integration_logs",
+        {"partner_code": partner_code, "facility_code": facility_code, "days": days, "only_problems": only_problems},
+    )
 
 
 @mcp.tool(title="Get partner integration health", annotations=READ_ONLY)
-def get_partner_health(partner_code: PartnerCode = None,
-                       window_hours: Annotated[int, Field(ge=1, le=744)] = 72) -> ToolOutput:
+def get_partner_health(
+    partner_code: PartnerCode = None, window_hours: Annotated[int, Field(ge=1, le=744)] = 72
+) -> ToolOutput:
     """Health status (HEALTHY / DEGRADED / STALE / DOWN) with reasons and metrics for partner integrations.
     Requires partnersync:read."""
     return _invoke("get_partner_health", {"partner_code": partner_code, "window_hours": window_hours})
 
 
 @mcp.tool(title="Run data-quality check (dry run)", annotations=READ_ONLY)
-def run_data_quality_check(rule_codes: Annotated[list[str] | None, Field(default=None, max_length=13,
-                                                                         description="e.g. ['DQ-002']")] = None,
-                           partner_code: PartnerCode = None, facility_code: FacilityCode = None) -> ToolOutput:
+def run_data_quality_check(
+    rule_codes: Annotated[list[str] | None, Field(default=None, max_length=13, description="e.g. ['DQ-002']")] = None,
+    partner_code: PartnerCode = None,
+    facility_code: FacilityCode = None,
+) -> ToolOutput:
     """Evaluate data-quality rules read-only (nothing is persisted) and list matching open findings.
     Requires dq:read."""
-    return _invoke("run_data_quality_check", {"rule_codes": rule_codes, "partner_code": partner_code,
-                                              "facility_code": facility_code})
+    return _invoke(
+        "run_data_quality_check",
+        {"rule_codes": rule_codes, "partner_code": partner_code, "facility_code": facility_code},
+    )
 
 
 @mcp.tool(title="List approved SQL diagnostics", annotations=READ_ONLY)
@@ -127,8 +142,10 @@ def list_sql_diagnostics(category: Annotated[str | None, Field(default=None, max
 @mcp.tool(title="Run approved SQL diagnostic", annotations=READ_ONLY)
 def run_approved_sql_diagnostic(
     query_id: Annotated[str, Field(pattern=r"^SQL-\d{2}$", description="Catalog id from list_sql_diagnostics")],
-    parameters: Annotated[dict[str, str | int | float] | None,
-                          Field(default=None, description="Parameter values by name; omitted ones use defaults")] = None,
+    parameters: Annotated[
+        dict[str, str | int | float] | None,
+        Field(default=None, description="Parameter values by name; omitted ones use defaults"),
+    ] = None,
 ) -> ToolOutput:
     """Execute one approved catalog query on the read-only database role (50-row limit). Arbitrary SQL is not
     accepted. Requires resolveiq:use."""
@@ -145,13 +162,18 @@ def get_production_batch_details(
 
 
 @mcp.tool(title="Get reconciliation summary", annotations=READ_ONLY)
-def get_reconciliation_summary(recon_type: ReconType, partner_code: PartnerCode = None,
-                               facility_code: FacilityCode = None,
-                               days: Annotated[int, Field(ge=1, le=60)] = 7) -> ToolOutput:
+def get_reconciliation_summary(
+    recon_type: ReconType,
+    partner_code: PartnerCode = None,
+    facility_code: FacilityCode = None,
+    days: Annotated[int, Field(ge=1, le=60)] = 7,
+) -> ToolOutput:
     """Compute (without saving) a reconciliation between partner-declared data and ForgeOps records.
     Requires reconciliation:read."""
-    return _invoke("get_reconciliation_summary", {"recon_type": recon_type.value, "partner_code": partner_code,
-                                                  "facility_code": facility_code, "days": days})
+    return _invoke(
+        "get_reconciliation_summary",
+        {"recon_type": recon_type.value, "partner_code": partner_code, "facility_code": facility_code, "days": days},
+    )
 
 
 @mcp.tool(title="Generate RCA draft", annotations=READ_ONLY)
@@ -162,8 +184,9 @@ def generate_rca_draft(ticket_number: TicketNumber) -> ToolOutput:
 
 
 @mcp.tool(title="Prepare stakeholder update", annotations=READ_ONLY)
-def prepare_stakeholder_update(ticket_number: TicketNumber,
-                               audience: Literal["operations", "partner", "executive"] = "operations") -> ToolOutput:
+def prepare_stakeholder_update(
+    ticket_number: TicketNumber, audience: Literal["operations", "partner", "executive"] = "operations"
+) -> ToolOutput:
     """Draft a stakeholder communication for a ticket. Nothing is sent. Requires incidents:read."""
     return _invoke("prepare_stakeholder_update", {"ticket_number": ticket_number, "audience": audience})
 

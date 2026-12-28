@@ -47,16 +47,29 @@ def login(session: Session, username: str, password: str, *, client_ip: str | No
     if user is None or user.is_service_account or not user.is_active:
         # Same message for unknown/disabled accounts: no username enumeration.
         verify_password(None, password)
-        record_audit_now(actor=None, action="auth.login", outcome=AuditOutcome.FAILURE,
-                         entity_type="user", entity_id=username[:64],
-                         details={"reason": "unknown_or_disabled_account"}, client_ip=client_ip)
+        record_audit_now(
+            actor=None,
+            action="auth.login",
+            outcome=AuditOutcome.FAILURE,
+            entity_type="user",
+            entity_id=username[:64],
+            details={"reason": "unknown_or_disabled_account"},
+            client_ip=client_ip,
+        )
         raise AuthenticationError(GENERIC_LOGIN_ERROR)
     if user.locked_until and user.locked_until > now:
-        record_audit_now(actor=principal_for_user(user), action="auth.login", outcome=AuditOutcome.DENIED,
-                         entity_type="user", entity_id=user.id, details={"reason": "account_locked"},
-                         client_ip=client_ip)
-        raise AuthenticationError("Account temporarily locked after repeated failed sign-ins. Try again later.",
-                                  code="account_locked")
+        record_audit_now(
+            actor=principal_for_user(user),
+            action="auth.login",
+            outcome=AuditOutcome.DENIED,
+            entity_type="user",
+            entity_id=user.id,
+            details={"reason": "account_locked"},
+            client_ip=client_ip,
+        )
+        raise AuthenticationError(
+            "Account temporarily locked after repeated failed sign-ins. Try again later.", code="account_locked"
+        )
     if not verify_password(user.password_hash, password):
         user.failed_login_count += 1
         reason = "bad_password"
@@ -65,8 +78,15 @@ def login(session: Session, username: str, password: str, *, client_ip: str | No
             user.failed_login_count = 0
             reason = "bad_password_account_locked"
         session.commit()
-        record_audit_now(actor=principal_for_user(user), action="auth.login", outcome=AuditOutcome.FAILURE,
-                         entity_type="user", entity_id=user.id, details={"reason": reason}, client_ip=client_ip)
+        record_audit_now(
+            actor=principal_for_user(user),
+            action="auth.login",
+            outcome=AuditOutcome.FAILURE,
+            entity_type="user",
+            entity_id=user.id,
+            details={"reason": reason},
+            client_ip=client_ip,
+        )
         raise AuthenticationError(GENERIC_LOGIN_ERROR)
 
     if user.password_hash and needs_rehash(user.password_hash):
@@ -77,9 +97,15 @@ def login(session: Session, username: str, password: str, *, client_ip: str | No
     token, claims = create_access_token(
         user_id=user.id, username=user.username, role=user.role.value, partner_id=user.partner_id
     )
-    record_audit(session, actor=principal_for_user(user, jti=claims.jti), action="auth.login",
-                 entity_type="user", entity_id=user.id, client_ip=client_ip,
-                 details={"token_expires_at": claims.expires_at.isoformat()})
+    record_audit(
+        session,
+        actor=principal_for_user(user, jti=claims.jti),
+        action="auth.login",
+        entity_type="user",
+        entity_id=user.id,
+        client_ip=client_ip,
+        details={"token_expires_at": claims.expires_at.isoformat()},
+    )
     session.commit()
     return LoginResult(access_token=token, claims=claims, user=user)
 
@@ -132,19 +158,38 @@ def create_user(
         raise ValidationFailedError("Partner viewers must be linked to a manufacturing partner")
     if session.scalar(select(User.id).where((User.username == username) | (User.email == email))):
         raise ConflictError("A user with this username or e-mail already exists")
-    user = User(username=username, full_name=full_name, email=email, role=role,
-                partner_id=partner_id if role == Role.PARTNER_VIEWER else None,
-                password_hash=hash_password(password))
+    user = User(
+        username=username,
+        full_name=full_name,
+        email=email,
+        role=role,
+        partner_id=partner_id if role == Role.PARTNER_VIEWER else None,
+        password_hash=hash_password(password),
+    )
     session.add(user)
     session.flush()
-    record_audit(session, actor=actor, action="user.create", entity_type="user", entity_id=user.id,
-                 details={"username": username, "role": role.value, "partner_id": partner_id})
+    record_audit(
+        session,
+        actor=actor,
+        action="user.create",
+        entity_type="user",
+        entity_id=user.id,
+        details={"username": username, "role": role.value, "partner_id": partner_id},
+    )
     return user
 
 
-def update_user(session: Session, actor: Principal, user_id: int, *, role: Role | None = None,
-                is_active: bool | None = None, password: str | None = None, partner_id: int | None = None,
-                unlock: bool = False) -> User:
+def update_user(
+    session: Session,
+    actor: Principal,
+    user_id: int,
+    *,
+    role: Role | None = None,
+    is_active: bool | None = None,
+    password: str | None = None,
+    partner_id: int | None = None,
+    unlock: bool = False,
+) -> User:
     user = session.get(User, user_id)
     if user is None:
         raise NotFoundError("User not found")
@@ -167,7 +212,7 @@ def update_user(session: Session, actor: Principal, user_id: int, *, role: Role 
         if problems:
             raise ValidationFailedError("Password does not meet the policy: " + "; ".join(problems))
         user.password_hash = hash_password(password)
-        changes["password"] = "changed"
+        changes["password"] = "changed"  # noqa: S105 - audit marker; the password is never recorded
     if unlock:
         user.locked_until = None
         user.failed_login_count = 0

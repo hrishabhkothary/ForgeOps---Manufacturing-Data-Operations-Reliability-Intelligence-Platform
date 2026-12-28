@@ -22,8 +22,16 @@ log = logging.getLogger(__name__)
 _IDENT = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
 
 READONLY_USER_COLUMNS = (
-    "id", "username", "full_name", "role", "partner_id", "is_active",
-    "is_service_account", "last_login_at", "created_at", "updated_at",
+    "id",
+    "username",
+    "full_name",
+    "role",
+    "partner_id",
+    "is_active",
+    "is_service_account",
+    "last_login_at",
+    "created_at",
+    "updated_at",
 )
 
 
@@ -58,7 +66,8 @@ def privilege_statements(app: str, readonly: str) -> list[str]:
 def apply_role_privileges(connection: Connection, settings: Settings) -> list[str]:
     """Apply grants if the app/readonly roles exist (single-role setups are skipped)."""
     roles = {
-        r for (r,) in connection.execute(
+        r
+        for (r,) in connection.execute(
             text("SELECT rolname FROM pg_roles WHERE rolname IN (:a, :r)"),
             {"a": settings.db_app_user, "r": settings.db_readonly_user},
         )
@@ -70,11 +79,7 @@ def apply_role_privileges(connection: Connection, settings: Settings) -> list[st
     if owner in (settings.db_app_user, settings.db_readonly_user):
         log.warning("Migrations are running as %s instead of the owner role; skipping grants", owner)
         return []
-    tables = {
-        t for (t,) in connection.execute(
-            text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
-        )
-    }
+    tables = {t for (t,) in connection.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'"))}
     applied: list[str] = []
     for stmt in privilege_statements(settings.db_app_user, settings.db_readonly_user):
         # Skip table-specific statements whose tables don't exist yet (e.g. after downgrade base).

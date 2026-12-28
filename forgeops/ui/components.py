@@ -69,8 +69,11 @@ def partner_codes() -> list[str]:
 
 
 def facility_codes(partner: str | None = None) -> list[str]:
-    return [f["facility_code"] for f in reference("/api/v1/manufacturing/facilities")
-            if not partner or f["partner_code"] == partner]
+    return [
+        f["facility_code"]
+        for f in reference("/api/v1/manufacturing/facilities")
+        if not partner or f["partner_code"] == partner
+    ]
 
 
 def reference_period() -> tuple[date, date]:
@@ -86,16 +89,21 @@ def reference_period() -> tuple[date, date]:
     return st.session_state["ref_period"]
 
 
-def filter_row(key: str, *, partner: bool = True, facility: bool = True, period: bool = True,
-               days_default: int = 14) -> dict[str, Any]:
+def filter_row(
+    key: str, *, partner: bool = True, facility: bool = True, period: bool = True, days_default: int = 14
+) -> dict[str, Any]:
     """One filter row above the charts it scopes."""
     cols = st.columns([2.2, 1.2, 1.2, 3])
     out: dict[str, Any] = {}
     if period:
         start_default, end_default = reference_period()
         start_default = end_default - timedelta(days=days_default - 1)
-        value = cols[0].date_input("Period", value=(start_default, end_default), key=f"{key}_period",
-                                   help="Defaults to the 14 days ending at the data reference date")
+        value = cols[0].date_input(
+            "Period",
+            value=(start_default, end_default),
+            key=f"{key}_period",
+            help="Defaults to the 14 days ending at the data reference date",
+        )
         if isinstance(value, tuple) and len(value) == 2:
             out["start"], out["end"] = value
         else:
@@ -111,8 +119,15 @@ def filter_row(key: str, *, partner: bool = True, facility: bool = True, period:
     return out
 
 
-def table(data: list[dict[str, Any]] | pd.DataFrame, *, key: str, height: int | None = None,
-          download: str | None = None, column_config: dict[str, Any] | None = None, selectable: bool = False):
+def table(
+    data: list[dict[str, Any]] | pd.DataFrame,
+    *,
+    key: str,
+    height: int | None = None,
+    download: str | None = None,
+    column_config: dict[str, Any] | None = None,
+    selectable: bool = False,
+):
     df = data if isinstance(data, pd.DataFrame) else pd.DataFrame(data)
     if df.empty:
         st.info("No rows match the current filters.")
@@ -127,8 +142,9 @@ def table(data: list[dict[str, Any]] | pd.DataFrame, *, key: str, height: int | 
         st.dataframe(df, key=key, **kwargs)
         event = None
     if download:
-        st.download_button("Download CSV", df.to_csv(index=False).encode("utf-8"), file_name=download,
-                           mime="text/csv", key=f"{key}_dl")
+        st.download_button(
+            "Download CSV", df.to_csv(index=False).encode("utf-8"), file_name=download, mime="text/csv", key=f"{key}_dl"
+        )
     if event is not None and event.selection.rows:
         return df.iloc[event.selection.rows[0]].to_dict()
     return None
@@ -136,17 +152,21 @@ def table(data: list[dict[str, Any]] | pd.DataFrame, *, key: str, height: int | 
 
 def chart(fig: go.Figure, data: list[dict[str, Any]] | pd.DataFrame, *, key: str, **style: Any) -> None:
     """A chart with its table-view twin (values stay readable without colour or hover)."""
-    st.plotly_chart(style_figure(fig, **style), width="stretch", config={"displaylogo": False,
-                                                                        "modeBarButtonsToRemove": ["lasso2d",
-                                                                                                   "select2d"]},
-                    key=key)
+    st.plotly_chart(
+        style_figure(fig, **style),
+        width="stretch",
+        config={"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]},
+        key=key,
+    )
     with st.expander("Table view", expanded=False):
         table(data, key=f"{key}_table")
 
 
 def kv(label: str, value: Any) -> None:
-    st.markdown(f"<span class='fo-muted'>{label}</span><br><b>{value if value not in (None, '') else '-'}</b>",
-                unsafe_allow_html=True)
+    st.markdown(
+        f"<span class='fo-muted'>{label}</span><br><b>{value if value not in (None, '') else '-'}</b>",
+        unsafe_allow_html=True,
+    )
 
 
 def json_block(value: Any, *, expanded: bool = False, label: str = "Details") -> None:

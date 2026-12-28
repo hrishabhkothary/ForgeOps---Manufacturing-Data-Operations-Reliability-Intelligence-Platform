@@ -93,8 +93,11 @@ def approval_problems(doc: RcaDocument) -> list[str]:
         problems.append("Investigation timeline is empty")
     if not doc.evidence and not doc.sql_queries:
         problems.append("At least one evidence item or SQL query is required")
-    evidence_refs = {e.ref for e in doc.evidence} | {q.run_uid for q in doc.sql_queries if q.run_uid} | {
-        q.query_id for q in doc.sql_queries if q.query_id}
+    evidence_refs = (
+        {e.ref for e in doc.evidence}
+        | {q.run_uid for q in doc.sql_queries if q.run_uid}
+        | {q.query_id for q in doc.sql_queries if q.query_id}
+    )
     for f in doc.findings:
         if f.verification == FindingVerification.CONFIRMED and not f.evidence_refs:
             problems.append(f"Confirmed finding has no evidence reference: {f.statement[:60]}")
@@ -115,11 +118,18 @@ def approval_problems(doc: RcaDocument) -> list[str]:
 
 def to_document(rca: RcaReport) -> RcaDocument:
     return RcaDocument(
-        incident_summary=rca.incident_summary, business_impact=rca.business_impact,
-        initial_observations=rca.initial_observations, timeline=rca.timeline, evidence=rca.evidence,
-        sql_queries=rca.sql_queries, findings=rca.findings, root_cause=rca.root_cause,
-        root_cause_status=rca.root_cause_status, root_cause_category=rca.root_cause_category,
-        resolution=rca.resolution, preventive_actions=rca.preventive_actions,
+        incident_summary=rca.incident_summary,
+        business_impact=rca.business_impact,
+        initial_observations=rca.initial_observations,
+        timeline=rca.timeline,
+        evidence=rca.evidence,
+        sql_queries=rca.sql_queries,
+        findings=rca.findings,
+        root_cause=rca.root_cause,
+        root_cause_status=rca.root_cause_status,
+        root_cause_category=rca.root_cause_category,
+        resolution=rca.resolution,
+        preventive_actions=rca.preventive_actions,
     )
 
 
@@ -130,16 +140,30 @@ def get_rca(session: Session, principal: Principal, ticket_number: str) -> tuple
     return ticket, rca
 
 
-def save_rca(session: Session, actor: Principal, ticket_number: str, doc: RcaDocument, *,
-             authored_by: AuthoredBy = AuthoredBy.HUMAN) -> RcaReport:
+def save_rca(
+    session: Session,
+    actor: Principal,
+    ticket_number: str,
+    doc: RcaDocument,
+    *,
+    authored_by: AuthoredBy = AuthoredBy.HUMAN,
+) -> RcaReport:
     actor.require(Permission.RCA_WRITE)
     ticket = get_ticket(session, ticket_number, actor, for_update=True)
     rca = session.scalar(select(RcaReport).where(RcaReport.ticket_id == ticket.id))
     payload = doc.model_dump(mode="json")
     now = utcnow()
     if rca is None:
-        rca = RcaReport(ticket_id=ticket.id, status=RcaStatus.DRAFT, author_name=actor.full_name,
-                        authored_by=authored_by, created_at=now, updated_at=now, version=1, **payload)
+        rca = RcaReport(
+            ticket_id=ticket.id,
+            status=RcaStatus.DRAFT,
+            author_name=actor.full_name,
+            authored_by=authored_by,
+            created_at=now,
+            updated_at=now,
+            version=1,
+            **payload,
+        )
         session.add(rca)
         action = "created"
     else:
@@ -153,23 +177,42 @@ def save_rca(session: Session, actor: Principal, ticket_number: str, doc: RcaDoc
             rca.authored_by = AuthoredBy.HUMAN
         action = "updated"
     session.flush()
-    _activity(session, ticket, actor, ActivityType.RCA_UPDATED, to_value=rca.status.value,
-              note=f"RCA {action} (version {rca.version}, root cause {doc.root_cause_status.value})")
-    record_audit(session, actor=actor, action=f"rca.{action}", entity_type="rca", entity_id=ticket.ticket_number,
-                 details={"version": rca.version, "root_cause_status": doc.root_cause_status.value,
-                          "authored_by": authored_by.value})
+    _activity(
+        session,
+        ticket,
+        actor,
+        ActivityType.RCA_UPDATED,
+        to_value=rca.status.value,
+        note=f"RCA {action} (version {rca.version}, root cause {doc.root_cause_status.value})",
+    )
+    record_audit(
+        session,
+        actor=actor,
+        action=f"rca.{action}",
+        entity_type="rca",
+        entity_id=ticket.ticket_number,
+        details={
+            "version": rca.version,
+            "root_cause_status": doc.root_cause_status.value,
+            "authored_by": authored_by.value,
+        },
+    )
     return rca
 
 
-def change_rca_status(session: Session, actor: Principal, ticket_number: str, target: RcaStatus,
-                      reviewer_note: str | None = None) -> RcaReport:
+def change_rca_status(
+    session: Session, actor: Principal, ticket_number: str, target: RcaStatus, reviewer_note: str | None = None
+) -> RcaReport:
     ticket = get_ticket(session, ticket_number, actor, for_update=True)
     rca = session.scalar(select(RcaReport).where(RcaReport.ticket_id == ticket.id))
     if rca is None:
         raise NotFoundError("No RCA exists for this ticket yet")
     current = RcaStatus(rca.status)
-    allowed = {RcaStatus.DRAFT: {RcaStatus.IN_REVIEW}, RcaStatus.IN_REVIEW: {RcaStatus.APPROVED, RcaStatus.DRAFT},
-               RcaStatus.APPROVED: {RcaStatus.DRAFT}}
+    allowed = {
+        RcaStatus.DRAFT: {RcaStatus.IN_REVIEW},
+        RcaStatus.IN_REVIEW: {RcaStatus.APPROVED, RcaStatus.DRAFT},
+        RcaStatus.APPROVED: {RcaStatus.DRAFT},
+    }
     if target not in allowed[current]:
         raise InvalidTransitionError(f"RCA cannot move from {current.value} to {target.value}")
     if target == RcaStatus.APPROVED:
@@ -185,10 +228,23 @@ def change_rca_status(session: Session, actor: Principal, ticket_number: str, ta
             rca.approved_at = None
     rca.status = target
     rca.updated_at = utcnow()
-    _activity(session, ticket, actor, ActivityType.RCA_UPDATED, from_value=current.value, to_value=target.value,
-              note=reviewer_note or f"RCA moved to {target.value}")
-    record_audit(session, actor=actor, action="rca.status", entity_type="rca", entity_id=ticket.ticket_number,
-                 details={"from": current.value, "to": target.value})
+    _activity(
+        session,
+        ticket,
+        actor,
+        ActivityType.RCA_UPDATED,
+        from_value=current.value,
+        to_value=target.value,
+        note=reviewer_note or f"RCA moved to {target.value}",
+    )
+    record_audit(
+        session,
+        actor=actor,
+        action="rca.status",
+        entity_type="rca",
+        entity_id=ticket.ticket_number,
+        details={"from": current.value, "to": target.value},
+    )
     return rca
 
 
@@ -220,15 +276,26 @@ def render_markdown(ticket: SupportTicket, rca: RcaReport, names: dict[str, dict
         f"| RCA status | {rca.status.value} (version {rca.version}) |",
         f"| Root cause status | **{doc.root_cause_status.value}** |",
         f"| Root cause category | {doc.root_cause_category.value} |",
-        f"| Author | {rca.author_name}" + (" (drafted with ResolveIQ, human reviewed)" if rca.authored_by ==
-                                         AuthoredBy.RESOLVEIQ_DRAFT else "") + " |",
+        f"| Author | {rca.author_name}"
+        + (" (drafted with ResolveIQ, human reviewed)" if rca.authored_by == AuthoredBy.RESOLVEIQ_DRAFT else "")
+        + " |",
         f"| Reviewer | {rca.reviewer_name or '-'} |",
         f"| Approved at | {rca.approved_at.isoformat() if rca.approved_at else '-'} |",
         "",
-        "## 1. Incident summary", "", doc.incident_summary or "_Not documented._", "",
-        "## 2. Business and operational impact", "", doc.business_impact or "_Not documented._", "",
-        "## 3. Initial observations", "", doc.initial_observations or "_Not documented._", "",
-        "## 4. Investigation timeline (UTC)", "",
+        "## 1. Incident summary",
+        "",
+        doc.incident_summary or "_Not documented._",
+        "",
+        "## 2. Business and operational impact",
+        "",
+        doc.business_impact or "_Not documented._",
+        "",
+        "## 3. Initial observations",
+        "",
+        doc.initial_observations or "_Not documented._",
+        "",
+        "## 4. Investigation timeline (UTC)",
+        "",
     ]
     if doc.timeline:
         lines += ["| Time | Event | Source |", "|---|---|---|"]
@@ -238,7 +305,8 @@ def render_markdown(ticket: SupportTicket, rca: RcaReport, names: dict[str, dict
     lines += ["", "## 5. Evidence collected", ""]
     if doc.evidence:
         lines += ["| Ref | Description |", "|---|---|"] + [
-            f"| {e.ref} | {e.description}{f' ({e.link})' if e.link else ''} |" for e in doc.evidence]
+            f"| {e.ref} | {e.description}{f' ({e.link})' if e.link else ''} |" for e in doc.evidence
+        ]
     else:
         lines.append("_No evidence attached._")
     lines += ["", "## 6. SQL queries executed", ""]
@@ -255,8 +323,9 @@ def render_markdown(ticket: SupportTicket, rca: RcaReport, names: dict[str, dict
     if doc.findings:
         lines += ["| # | Finding | Verification | Evidence |", "|---|---|---|---|"]
         for i, f in enumerate(doc.findings, 1):
-            lines.append(f"| {i} | {f.statement} | {_VERIFICATION_LABEL[f.verification]} | "
-                         f"{', '.join(f.evidence_refs) or '-'} |")
+            lines.append(
+                f"| {i} | {f.statement} | {_VERIFICATION_LABEL[f.verification]} | {', '.join(f.evidence_refs) or '-'} |"
+            )
     else:
         lines.append("_No findings recorded._")
     status_note = {
@@ -264,12 +333,25 @@ def render_markdown(ticket: SupportTicket, rca: RcaReport, names: dict[str, dict
         RootCauseStatus.SUSPECTED: "Root cause is **suspected** - supported by evidence but not yet proven.",
         RootCauseStatus.UNRESOLVED: "Root cause **unresolved** - the statement below is a working hypothesis.",
     }[doc.root_cause_status]
-    lines += ["", "## 8. Root cause", "", status_note, "", doc.root_cause or "_Not documented._", "",
-              "## 9. Resolution", "", doc.resolution or "_Not documented._", "",
-              "## 10. Preventive actions", ""]
+    lines += [
+        "",
+        "## 8. Root cause",
+        "",
+        status_note,
+        "",
+        doc.root_cause or "_Not documented._",
+        "",
+        "## 9. Resolution",
+        "",
+        doc.resolution or "_Not documented._",
+        "",
+        "## 10. Preventive actions",
+        "",
+    ]
     if doc.preventive_actions:
         lines += ["| Action | Owner | Due | Status |", "|---|---|---|---|"] + [
-            f"| {a.action} | {a.owner} | {a.due_date or '-'} | {a.status} |" for a in doc.preventive_actions]
+            f"| {a.action} | {a.owner} | {a.due_date or '-'} | {a.status} |" for a in doc.preventive_actions
+        ]
     else:
         lines.append("_No preventive actions recorded._")
     lines += ["", "---", "_Generated by ForgeOps. Synthetic demonstration data; fictional organisations._", ""]

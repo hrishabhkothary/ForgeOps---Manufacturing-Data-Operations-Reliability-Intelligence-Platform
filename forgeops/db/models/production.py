@@ -29,8 +29,8 @@ from forgeops.db.enums import (
     EventResult,
     EventType,
     LotStatus,
-    ShipmentStatus,
     Shift,
+    ShipmentStatus,
     SourceChannel,
     WorkOrderStatus,
 )

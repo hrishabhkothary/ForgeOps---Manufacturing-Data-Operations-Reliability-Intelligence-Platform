@@ -29,21 +29,34 @@ def types(_: Principal = Depends(READ)) -> list[dict[str, str]]:
 
 
 @router.post("/runs", status_code=201, summary="Run a reconciliation and persist its exceptions")
-def run(body: ReconRequest, principal: Principal = Depends(require(Permission.RECONCILIATION_RUN)),
-        session: Session = Depends(get_db)) -> dict[str, Any]:
+def run(
+    body: ReconRequest,
+    principal: Principal = Depends(require(Permission.RECONCILIATION_RUN)),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
     partner = body.partner_code
     if principal.partner_scope is not None:
         partner = ser.partner_codes(session)[principal.partner_scope]
-    result = reconciliation.run_reconciliation(session, principal, body.recon_type, body.period_start,
-                                               body.period_end, partner_code=partner,
-                                               facility_code=body.facility_code)
+    result = reconciliation.run_reconciliation(
+        session,
+        principal,
+        body.recon_type,
+        body.period_start,
+        body.period_end,
+        partner_code=partner,
+        facility_code=body.facility_code,
+    )
     session.commit()
     return get_run(result.run_uid, principal, session)
 
 
 @router.get("/runs")
-def runs(recon_type: ReconType | None = None, limit: int = Query(50, le=500), principal: Principal = Depends(READ),
-         session: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def runs(
+    recon_type: ReconType | None = None,
+    limit: int = Query(50, le=500),
+    principal: Principal = Depends(READ),
+    session: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
     stmt = select(ReconciliationRun).order_by(ReconciliationRun.executed_at.desc()).limit(limit)
     if recon_type:
         stmt = stmt.where(ReconciliationRun.recon_type == recon_type)
@@ -58,20 +71,31 @@ def get_run(run_uid: str, principal: Principal = Depends(READ), session: Session
     run_row = session.scalar(select(ReconciliationRun).where(ReconciliationRun.run_uid == run_uid))
     if run_row is None or (principal.partner_scope is not None and run_row.partner_id != principal.partner_scope):
         raise NotFoundError(f"Reconciliation run {run_uid} not found")
-    items = list(session.scalars(select(ReconciliationItem).where(ReconciliationItem.run_id == run_row.id)
-                                 .order_by(ReconciliationItem.outcome, ReconciliationItem.item_key)))
+    items = list(
+        session.scalars(
+            select(ReconciliationItem)
+            .where(ReconciliationItem.run_id == run_row.id)
+            .order_by(ReconciliationItem.outcome, ReconciliationItem.item_key)
+        )
+    )
     names = lookup_names(session)
     return ser.recon_run(run_row, names["partners"], names["facilities"], items)
 
 
 @router.get("/preview", summary="Compute a reconciliation without persisting it")
-def preview(recon_type: ReconType, days: int = Query(7, ge=1, le=92), partner_code: str | None = None,
-            facility_code: str | None = None, principal: Principal = Depends(READ),
-            session: Session = Depends(get_db)) -> dict[str, Any]:
+def preview(
+    recon_type: ReconType,
+    days: int = Query(7, ge=1, le=92),
+    partner_code: str | None = None,
+    facility_code: str | None = None,
+    principal: Principal = Depends(READ),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
     from forgeops.core.dashboard import default_period
 
     _, end = default_period(session)
     if principal.partner_scope is not None:
         partner_code = ser.partner_codes(session)[principal.partner_scope]
-    return reconciliation.compute(session, recon_type, end - timedelta(days=days - 1), end,
-                                  partner_code=partner_code, facility_code=facility_code)
+    return reconciliation.compute(
+        session, recon_type, end - timedelta(days=days - 1), end, partner_code=partner_code, facility_code=facility_code
+    )

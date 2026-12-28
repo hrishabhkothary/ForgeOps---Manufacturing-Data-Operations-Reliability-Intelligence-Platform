@@ -77,18 +77,21 @@ class MasterData:
 
 def load_master_data(session: Session) -> MasterData:
     md = MasterData()
-    md.partners = {code: pid for pid, code in session.execute(
-        select(ManufacturingPartner.id, ManufacturingPartner.partner_code))}
+    md.partners = {
+        code: pid for pid, code in session.execute(select(ManufacturingPartner.id, ManufacturingPartner.partner_code))
+    }
     for f in session.scalars(select(Facility)):
         md.facilities[f.facility_code] = FacilityRef(f.id, f.facility_code, f.partner_id, f.timezone)
     for line in session.scalars(select(ProductionLine)):
         md.lines[line.line_code] = LineRef(line.id, line.line_code, line.facility_id)
     for wo in session.scalars(select(WorkOrder)):
-        md.work_orders[wo.work_order_number] = WorkOrderRef(wo.id, wo.work_order_number, wo.facility_id,
-                                                            wo.partner_id, wo.product_model_id)
+        md.work_orders[wo.work_order_number] = WorkOrderRef(
+            wo.id, wo.work_order_number, wo.facility_id, wo.partner_id, wo.product_model_id
+        )
     for b in session.scalars(select(ProductionBatch)):
-        md.batches[b.batch_number] = BatchRef(b.id, b.batch_number, b.work_order_id, b.production_line_id,
-                                              b.status, b.planned_quantity)
+        md.batches[b.batch_number] = BatchRef(
+            b.id, b.batch_number, b.work_order_id, b.production_line_id, b.status, b.planned_quantity
+        )
     for p in session.scalars(select(ProductModel)):
         md.products[p.sku] = ProductRef(p.id, p.sku, p.serial_prefix)
     for fw in session.scalars(select(FirmwareRelease)):

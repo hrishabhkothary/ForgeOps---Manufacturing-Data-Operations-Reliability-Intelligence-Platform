@@ -38,5 +38,6 @@ def render() -> None:
                     "| `analyst2`, `analyst3` | Technical Analyst |\n| `ops.viewer` | Operations Viewer |\n"
                     "| `partner.acw` | Partner Viewer (Altamira) |\n| `partner.nds` | Partner Viewer (Nordhavn) |\n\n"
                     "The password is the value of `FORGEOPS_DEMO_USER_PASSWORD` in your `.env` "
-                    "(default documented in docs/12).")
+                    "(default documented in docs/12)."
+                )
         st.caption(f"API: {api.base_url()}")

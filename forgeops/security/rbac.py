@@ -41,20 +41,47 @@ class Permission(StrEnum):
 
 
 P = Permission
-_VIEW = {P.DASHBOARD_READ, P.MANUFACTURING_READ, P.INCIDENTS_READ, P.RCA_READ, P.DQ_READ, P.PARTNERSYNC_READ,
-         P.RECONCILIATION_READ, P.KB_READ}
+_VIEW = {
+    P.DASHBOARD_READ,
+    P.MANUFACTURING_READ,
+    P.INCIDENTS_READ,
+    P.RCA_READ,
+    P.DQ_READ,
+    P.PARTNERSYNC_READ,
+    P.RECONCILIATION_READ,
+    P.KB_READ,
+}
 
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.ADMIN: frozenset(Permission),
     Role.TECHNICAL_ANALYST: frozenset(
         _VIEW
-        | {P.INCIDENTS_WRITE, P.RCA_WRITE, P.DQ_RUN, P.DQ_MANAGE, P.PARTNERSYNC_INGEST, P.PARTNERSYNC_REPROCESS,
-           P.RECONCILIATION_RUN, P.SQLLAB_CATALOG, P.SQLLAB_ADHOC, P.RESOLVEIQ_USE}
+        | {
+            P.INCIDENTS_WRITE,
+            P.RCA_WRITE,
+            P.DQ_RUN,
+            P.DQ_MANAGE,
+            P.PARTNERSYNC_INGEST,
+            P.PARTNERSYNC_REPROCESS,
+            P.RECONCILIATION_RUN,
+            P.SQLLAB_CATALOG,
+            P.SQLLAB_ADHOC,
+            P.RESOLVEIQ_USE,
+        }
     ),
     Role.OPERATIONS_VIEWER: frozenset(_VIEW | {P.SQLLAB_CATALOG}),
     # Partner viewers see only their own partner's operational data; no SQL, AI or audit access.
-    Role.PARTNER_VIEWER: frozenset({P.DASHBOARD_READ, P.MANUFACTURING_READ, P.INCIDENTS_READ, P.DQ_READ,
-                                    P.PARTNERSYNC_READ, P.RECONCILIATION_READ, P.KB_READ}),
+    Role.PARTNER_VIEWER: frozenset(
+        {
+            P.DASHBOARD_READ,
+            P.MANUFACTURING_READ,
+            P.INCIDENTS_READ,
+            P.DQ_READ,
+            P.PARTNERSYNC_READ,
+            P.RECONCILIATION_READ,
+            P.KB_READ,
+        }
+    ),
 }
 
 ROLE_DESCRIPTIONS = {
@@ -101,8 +128,16 @@ class Principal:
         return scope is None or partner_id == scope
 
     def with_source(self, source: AuditSource) -> Principal:
-        return Principal(self.user_id, self.username, self.full_name, self.role, self.partner_id, source,
-                         self.token_jti, self.permissions)
+        return Principal(
+            self.user_id,
+            self.username,
+            self.full_name,
+            self.role,
+            self.partner_id,
+            source,
+            self.token_jti,
+            self.permissions,
+        )
 
 
 SYSTEM_PRINCIPAL = Principal(

@@ -49,14 +49,23 @@ from forgeops.partnersync import partner_formats
 from forgeops.partnersync.credentials import partner_api_key
 
 STAGE_MINUTES: dict[EventType, tuple[int, int]] = {
-    EventType.KITTING: (3, 6), EventType.SMT_PLACEMENT: (9, 14), EventType.ASSEMBLY: (12, 18),
-    EventType.FIRMWARE_FLASH: (4, 7), EventType.FUNCTIONAL_TEST: (7, 11), EventType.FINAL_QA: (3, 6),
+    EventType.KITTING: (3, 6),
+    EventType.SMT_PLACEMENT: (9, 14),
+    EventType.ASSEMBLY: (12, 18),
+    EventType.FIRMWARE_FLASH: (4, 7),
+    EventType.FUNCTIONAL_TEST: (7, 11),
+    EventType.FINAL_QA: (3, 6),
     EventType.PACKAGING: (2, 4),
 }
 STATION_PREFIX = {
-    EventType.KITTING: "KT", EventType.SMT_PLACEMENT: "SMT", EventType.ASSEMBLY: "AS",
-    EventType.FIRMWARE_FLASH: "FW", EventType.FUNCTIONAL_TEST: "FT", EventType.FINAL_QA: "QA",
-    EventType.PACKAGING: "PK", EventType.SCRAP: "QA",
+    EventType.KITTING: "KT",
+    EventType.SMT_PLACEMENT: "SMT",
+    EventType.ASSEMBLY: "AS",
+    EventType.FIRMWARE_FLASH: "FW",
+    EventType.FUNCTIONAL_TEST: "FT",
+    EventType.FINAL_QA: "QA",
+    EventType.PACKAGING: "PK",
+    EventType.SCRAP: "QA",
 }
 
 
@@ -65,7 +74,7 @@ def station_code(line_code: str, stage: EventType, index: int) -> str:
 
 
 def event_uid(partner_code: str, serial: str, stage: EventType, salt: str = "") -> str:
-    digest = hashlib.sha1(f"{serial}|{stage.value}|{salt}".encode()).hexdigest()[:14].upper()
+    digest = hashlib.sha1(f"{serial}|{stage.value}|{salt}".encode(), usedforsecurity=False).hexdigest()[:14].upper()
     return f"{partner_code}-EV-{digest}"
 
 
@@ -73,9 +82,21 @@ def serial_for(prefix: str, sequence: int) -> str:
     return f"{prefix}-{sequence:09d}"
 
 
-def device_events(*, partner_code: str, facility_code: str, line_code: str, work_order: str, batch: str,
-                  serial: str, sku: str, firmware: str, start: datetime, rng: random.Random,
-                  fail_stage: EventType | None = None, device_index: int = 0) -> list[dict[str, Any]]:
+def device_events(
+    *,
+    partner_code: str,
+    facility_code: str,
+    line_code: str,
+    work_order: str,
+    batch: str,
+    serial: str,
+    sku: str,
+    firmware: str,
+    start: datetime,
+    rng: random.Random,
+    fail_stage: EventType | None = None,
+    device_index: int = 0,
+) -> list[dict[str, Any]]:
     """Canonical events for one device flowing through every stage (optionally failing and scrapped)."""
     events: list[dict[str, Any]] = []
     t = start
@@ -83,23 +104,42 @@ def device_events(*, partner_code: str, facility_code: str, line_code: str, work
         lo, hi = STAGE_MINUTES[stage]
         t = t + timedelta(minutes=rng.uniform(lo, hi))
         failed = fail_stage == stage
-        events.append({
-            "event_uid": event_uid(partner_code, serial, stage), "partner_code": partner_code,
-            "facility_code": facility_code, "line_code": line_code, "work_order_number": work_order,
-            "batch_number": batch, "serial_number": serial, "sku": sku, "stage": stage.value,
-            "result": (EventResult.FAIL if failed else EventResult.PASS).value, "event_timestamp": t,
-            "station_code": station_code(line_code, stage, device_index),
-            "firmware_version": firmware if stage == EventType.FIRMWARE_FLASH else None,
-        })
+        events.append(
+            {
+                "event_uid": event_uid(partner_code, serial, stage),
+                "partner_code": partner_code,
+                "facility_code": facility_code,
+                "line_code": line_code,
+                "work_order_number": work_order,
+                "batch_number": batch,
+                "serial_number": serial,
+                "sku": sku,
+                "stage": stage.value,
+                "result": (EventResult.FAIL if failed else EventResult.PASS).value,
+                "event_timestamp": t,
+                "station_code": station_code(line_code, stage, device_index),
+                "firmware_version": firmware if stage == EventType.FIRMWARE_FLASH else None,
+            }
+        )
         if failed:
             t = t + timedelta(minutes=rng.uniform(2, 6))
-            events.append({
-                "event_uid": event_uid(partner_code, serial, EventType.SCRAP), "partner_code": partner_code,
-                "facility_code": facility_code, "line_code": line_code, "work_order_number": work_order,
-                "batch_number": batch, "serial_number": serial, "sku": sku, "stage": EventType.SCRAP.value,
-                "result": EventResult.FAIL.value, "event_timestamp": t,
-                "station_code": station_code(line_code, EventType.SCRAP, device_index), "firmware_version": None,
-            })
+            events.append(
+                {
+                    "event_uid": event_uid(partner_code, serial, EventType.SCRAP),
+                    "partner_code": partner_code,
+                    "facility_code": facility_code,
+                    "line_code": line_code,
+                    "work_order_number": work_order,
+                    "batch_number": batch,
+                    "serial_number": serial,
+                    "sku": sku,
+                    "stage": EventType.SCRAP.value,
+                    "result": EventResult.FAIL.value,
+                    "event_timestamp": t,
+                    "station_code": station_code(line_code, EventType.SCRAP, device_index),
+                    "firmware_version": None,
+                }
+            )
             break
     return events
 
@@ -129,8 +169,10 @@ def find_open_batch(session: Session, partner_code: str, facility_code: str | No
         .join(Facility, Facility.id == ProductionLine.facility_id)
         .join(ProductModel, ProductModel.id == WorkOrder.product_model_id)
         .join(ManufacturingPartner, ManufacturingPartner.id == Facility.partner_id)
-        .where(ManufacturingPartner.partner_code == partner_code,
-               ProductionBatch.status.in_([BatchStatus.PLANNED, BatchStatus.IN_PROGRESS]))
+        .where(
+            ManufacturingPartner.partner_code == partner_code,
+            ProductionBatch.status.in_([BatchStatus.PLANNED, BatchStatus.IN_PROGRESS]),
+        )
         .order_by(ProductionBatch.id.desc())
     )
     if facility_code:
@@ -138,36 +180,64 @@ def find_open_batch(session: Session, partner_code: str, facility_code: str | No
     for batch, wo, line, fac, product, built in session.execute(stmt):
         remaining = batch.planned_quantity - int(built or 0)
         if remaining > 0:
-            return OpenBatch(batch.id, batch.batch_number, wo.work_order_number, line.line_code, fac.facility_code,
-                             fac.timezone, product.sku, product.id, product.serial_prefix, remaining)
+            return OpenBatch(
+                batch.id,
+                batch.batch_number,
+                wo.work_order_number,
+                line.line_code,
+                fac.facility_code,
+                fac.timezone,
+                product.sku,
+                product.id,
+                product.serial_prefix,
+                remaining,
+            )
     return None
 
 
 def next_serial_sequences(session: Session, batch: OpenBatch, count: int) -> list[int]:
     alloc = session.scalar(
-        select(SerialAllocation).join(Facility, Facility.id == SerialAllocation.facility_id).where(
-            Facility.facility_code == batch.facility_code, SerialAllocation.product_model_id == batch.product_id,
-            SerialAllocation.status == AllocationStatus.ACTIVE).order_by(SerialAllocation.allocated_at.desc()))
+        select(SerialAllocation)
+        .join(Facility, Facility.id == SerialAllocation.facility_id)
+        .where(
+            Facility.facility_code == batch.facility_code,
+            SerialAllocation.product_model_id == batch.product_id,
+            SerialAllocation.status == AllocationStatus.ACTIVE,
+        )
+        .order_by(SerialAllocation.allocated_at.desc())
+    )
     if alloc is None:
         return []
-    used = session.execute(text(
-        "SELECT max(substring(serial_number FROM 5)::bigint) FROM devices "
-        "WHERE serial_number LIKE :prefix AND substring(serial_number FROM 5)::bigint BETWEEN :lo AND :hi"),
-        {"prefix": f"{batch.serial_prefix}-%", "lo": alloc.range_start, "hi": alloc.range_end}).scalar()
+    used = session.execute(
+        text(
+            "SELECT max(substring(serial_number FROM 5)::bigint) FROM devices "
+            "WHERE serial_number LIKE :prefix AND substring(serial_number FROM 5)::bigint BETWEEN :lo AND :hi"
+        ),
+        {"prefix": f"{batch.serial_prefix}-%", "lo": alloc.range_start, "hi": alloc.range_end},
+    ).scalar()
     start = (used + 1) if used is not None else alloc.range_start
     return [s for s in range(start, start + count) if s <= alloc.range_end]
 
 
 def approved_firmware(session: Session, product_id: int) -> str:
-    version = session.scalar(select(FirmwareRelease.version).where(
-        FirmwareRelease.product_model_id == product_id, FirmwareRelease.status == FirmwareStatus.APPROVED
-    ).order_by(FirmwareRelease.released_at.desc()).limit(1))
+    version = session.scalar(
+        select(FirmwareRelease.version)
+        .where(FirmwareRelease.product_model_id == product_id, FirmwareRelease.status == FirmwareStatus.APPROVED)
+        .order_by(FirmwareRelease.released_at.desc())
+        .limit(1)
+    )
     return version or "1.0.0"
 
 
-def generate_live_devices(session: Session, partner_code: str, n_devices: int, *, end: datetime | None = None,
-                          rng: random.Random | None = None, facility_code: str | None = None) -> tuple[
-                              list[dict[str, Any]], OpenBatch | None]:
+def generate_live_devices(
+    session: Session,
+    partner_code: str,
+    n_devices: int,
+    *,
+    end: datetime | None = None,
+    rng: random.Random | None = None,
+    facility_code: str | None = None,
+) -> tuple[list[dict[str, Any]], OpenBatch | None]:
     rng = rng or random.Random()
     end = end or utcnow()
     batch = find_open_batch(session, partner_code, facility_code)
@@ -180,10 +250,20 @@ def generate_live_devices(session: Session, partner_code: str, n_devices: int, *
         # Each device finishes packaging shortly before "end"; flows take ~45-65 minutes.
         start = end - timedelta(minutes=rng.uniform(62, 75)) + timedelta(minutes=i * 0.6)
         fail = EventType.FUNCTIONAL_TEST if rng.random() < 0.03 else None
-        evs = device_events(partner_code=partner_code, facility_code=batch.facility_code, line_code=batch.line_code,
-                            work_order=batch.work_order, batch=batch.batch_number,
-                            serial=serial_for(batch.serial_prefix, seq), sku=batch.sku, firmware=firmware,
-                            start=start, rng=rng, fail_stage=fail, device_index=i)
+        evs = device_events(
+            partner_code=partner_code,
+            facility_code=batch.facility_code,
+            line_code=batch.line_code,
+            work_order=batch.work_order,
+            batch=batch.batch_number,
+            serial=serial_for(batch.serial_prefix, seq),
+            sku=batch.sku,
+            firmware=firmware,
+            start=start,
+            rng=rng,
+            fail_stage=fail,
+            device_index=i,
+        )
         events.extend(e for e in evs if e["event_timestamp"] <= end)
     return events, batch
 
@@ -264,10 +344,20 @@ class PartnerApiSimulator:
         page_size = min(100, max(1, int(params.get("page_size", [str(cfg.page_size)])[0])))
         items = self._window(partner, since, cfg)
         start = (page - 1) * page_size
-        chunk = items[start:start + page_size]
-        return _json(200, {"partner": partner, "since": since, "page": page, "page_size": page_size,
-                           "total": len(items), "has_more": start + page_size < len(items),
-                           "items": [partner_formats.kag_event(e) for e in chunk], "simulated": True})
+        chunk = items[start : start + page_size]
+        return _json(
+            200,
+            {
+                "partner": partner,
+                "since": since,
+                "page": page,
+                "page_size": page_size,
+                "total": len(items),
+                "has_more": start + page_size < len(items),
+                "items": [partner_formats.kag_event(e) for e in chunk],
+                "simulated": True,
+            },
+        )
 
     def _window(self, partner: str, since: str, cfg: SimulatorConfig) -> list[dict[str, Any]]:
         """New production published since ``since`` - generated once per window so retries are stable."""
@@ -285,8 +375,11 @@ class PartnerApiSimulator:
 
 
 def _json(status: int, body: dict[str, Any], headers: dict[str, str] | None = None) -> httpx.Response:
-    return httpx.Response(status, content=json.dumps(body, default=str).encode(),
-                          headers={"content-type": "application/json", **(headers or {})})
+    return httpx.Response(
+        status,
+        content=json.dumps(body, default=str).encode(),
+        headers={"content-type": "application/json", **(headers or {})},
+    )
 
 
 def reset_simulator_state() -> None:

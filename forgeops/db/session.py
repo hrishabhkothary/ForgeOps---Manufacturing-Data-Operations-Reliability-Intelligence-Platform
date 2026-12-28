@@ -51,7 +51,7 @@ def _build_engine(kind: EngineKind, database: str) -> Engine:
     settings = get_settings()
     if kind == "app":
         url = settings.app_database_url(database)
-        options = f"-c statement_timeout=60000 -c TimeZone=UTC"
+        options = "-c statement_timeout=60000 -c TimeZone=UTC"
     elif kind == "readonly":
         url = settings.readonly_database_url(database)
         options = (

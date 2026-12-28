@@ -50,12 +50,24 @@ endpoints with `Authorization: Bearer <token>`. All data is synthetic; all organ
 """
 
 TAGS = [
-    {"name": "Authentication"}, {"name": "Health"}, {"name": "Dashboard"}, {"name": "Manufacturing data"},
-    {"name": "Incidents & RCA"}, {"name": "Data quality"}, {"name": "PartnerSync"}, {"name": "Reconciliation"},
-    {"name": "SQL Investigation Lab"}, {"name": "ResolveIQ AI copilot"}, {"name": "Knowledge base"},
-    {"name": "Audit"}, {"name": "Administration"},
-    {"name": "Partner API simulator", "description": "Simulated Kestrel REST API used by the REST pull connector. "
-                                                     "Demonstration only - not a real partner system."},
+    {"name": "Authentication"},
+    {"name": "Health"},
+    {"name": "Dashboard"},
+    {"name": "Manufacturing data"},
+    {"name": "Incidents & RCA"},
+    {"name": "Data quality"},
+    {"name": "PartnerSync"},
+    {"name": "Reconciliation"},
+    {"name": "SQL Investigation Lab"},
+    {"name": "ResolveIQ AI copilot"},
+    {"name": "Knowledge base"},
+    {"name": "Audit"},
+    {"name": "Administration"},
+    {
+        "name": "Partner API simulator",
+        "description": "Simulated Kestrel REST API used by the REST pull connector. "
+        "Demonstration only - not a real partner system.",
+    },
 ]
 
 
@@ -81,16 +93,46 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="ForgeOps API", version=__version__, description=DESCRIPTION, openapi_tags=TAGS,
-                  lifespan=lifespan, docs_url="/docs", redoc_url="/redoc")
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
-                       allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-                       allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-ForgeOps-Client",
-                                      "X-Partner-Api-Key", "X-ForgeOps-Signature"])
+    app = FastAPI(
+        title="ForgeOps API",
+        version=__version__,
+        description=DESCRIPTION,
+        openapi_tags=TAGS,
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url="/redoc",
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Request-ID",
+            "X-ForgeOps-Client",
+            "X-Partner-Api-Key",
+            "X-ForgeOps-Signature",
+        ],
+    )
     app.add_middleware(RequestContextMiddleware)
     install_error_handlers(app)
-    for module in (health, auth, dashboard, manufacturing, incidents, quality, partnersync, reconciliation, sqllab,
-                   resolveiq, kb, audit, admin):
+    for module in (
+        health,
+        auth,
+        dashboard,
+        manufacturing,
+        incidents,
+        quality,
+        partnersync,
+        reconciliation,
+        sqllab,
+        resolveiq,
+        kb,
+        audit,
+        admin,
+    ):
         app.include_router(module.router)
 
     @app.get("/", include_in_schema=False)
@@ -102,17 +144,26 @@ def create_app() -> FastAPI:
 
         simulator = PartnerApiSimulator(readonly_session)
 
-        @app.get("/simulator/{partner}/v2/production-events", tags=["Partner API simulator"],
-                 summary="Simulated partner production-events API (Bearer = partner API key)")
+        @app.get(
+            "/simulator/{partner}/v2/production-events",
+            tags=["Partner API simulator"],
+            summary="Simulated partner production-events API (Bearer = partner API key)",
+        )
         def simulated_partner_api(partner: str, request: Request) -> JSONResponse:
-            proxied = httpx.Request("GET", f"simulator://{partner.lower()}/v2/production-events?"
-                                           f"{request.url.query}", headers=dict(request.headers))
+            proxied = httpx.Request(
+                "GET",
+                f"simulator://{partner.lower()}/v2/production-events?{request.url.query}",
+                headers=dict(request.headers),
+            )
             try:
                 response = simulator(proxied)
             except httpx.TimeoutException:
                 return JSONResponse({"error": "simulated_timeout"}, status_code=504)
-            return JSONResponse(response.json(), status_code=response.status_code,
-                                headers={k: v for k, v in response.headers.items() if k.lower() == "retry-after"})
+            return JSONResponse(
+                response.json(),
+                status_code=response.status_code,
+                headers={k: v for k, v in response.headers.items() if k.lower() == "retry-after"},
+            )
 
     return app
 
