@@ -1,0 +1,21 @@
+[server]
+headless = true
+address = "127.0.0.1"
+port = 8501
+runOnSave = false
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = false
+
+[theme]
+base = "light"
+primaryColor = "#257de0"
+backgroundColor = "#f9f9f9"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#191919"
+font = "sans serif"
