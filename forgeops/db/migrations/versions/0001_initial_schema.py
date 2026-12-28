@@ -2,7 +2,7 @@
 
 Revision ID: 0001
 Revises: 
-Create Date: 2026-12-28 03:54:49.913224+00:00
+Create Date: 2026-12-28 04:16:48.975078+00:00
 """
 
 from collections.abc import Sequence
@@ -443,6 +443,7 @@ def upgrade() -> None:
     sa.Column('batch_number', sa.String(length=24), nullable=False),
     sa.Column('work_order_id', sa.Integer(), nullable=False),
     sa.Column('production_line_id', sa.Integer(), nullable=False),
+    sa.Column('production_date', sa.Date(), nullable=False),
     sa.Column('planned_quantity', sa.Integer(), nullable=False),
     sa.Column('completed_quantity', sa.Integer(), server_default=sa.text('0'), nullable=False),
     sa.Column('scrap_quantity', sa.Integer(), server_default=sa.text('0'), nullable=False),
@@ -459,7 +460,7 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_production_batches')),
     sa.UniqueConstraint('batch_number', name=op.f('uq_production_batches_batch_number'))
     )
-    op.create_index('ix_production_batches_line_started', 'production_batches', ['production_line_id', 'started_at'], unique=False)
+    op.create_index('ix_production_batches_line_date', 'production_batches', ['production_line_id', 'production_date'], unique=False)
     op.create_index(op.f('ix_production_batches_work_order_id'), 'production_batches', ['work_order_id'], unique=False)
     op.create_table('reconciliation_items',
     sa.Column('id', sa.BigInteger(), nullable=False),
@@ -891,7 +892,7 @@ def upgrade() -> None:
     )
     # ### end Alembic commands ###
 
-    # --- Business identifier sequences (FOPS-INC-000123, DQF-000045, DLQ-000007, REC-000012 ...)
+    # --- Business identifier sequences (FOPS-INC-001000, DQF-001000, DLQ-001000, REC-001000 ...)
     for seq in BUSINESS_SEQUENCES:
         op.execute(sa.text(f"CREATE SEQUENCE IF NOT EXISTS {seq} START WITH 1000"))
 
@@ -970,7 +971,7 @@ def downgrade() -> None:
     op.drop_index('ix_reconciliation_items_run_outcome', table_name='reconciliation_items')
     op.drop_table('reconciliation_items')
     op.drop_index(op.f('ix_production_batches_work_order_id'), table_name='production_batches')
-    op.drop_index('ix_production_batches_line_started', table_name='production_batches')
+    op.drop_index('ix_production_batches_line_date', table_name='production_batches')
     op.drop_table('production_batches')
     op.drop_index('ix_ingestion_records_run', table_name='ingestion_records')
     op.drop_index('ix_ingestion_records_queue', table_name='ingestion_records', postgresql_where=sa.text("status = 'RECEIVED'"))

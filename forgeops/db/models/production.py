@@ -65,13 +65,15 @@ class ProductionBatch(CreatedAtMixin, Base):
         CheckConstraint("planned_quantity > 0", name="batch_planned_qty_positive"),
         CheckConstraint("completed_quantity >= 0", name="batch_completed_qty_non_negative"),
         CheckConstraint("scrap_quantity >= 0", name="batch_scrap_qty_non_negative"),
-        Index("ix_production_batches_line_started", "production_line_id", "started_at"),
+        Index("ix_production_batches_line_date", "production_line_id", "production_date"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     batch_number: Mapped[str] = mapped_column(String(24), unique=True)
     work_order_id: Mapped[int] = mapped_column(ForeignKey("work_orders.id", ondelete="RESTRICT"), index=True)
     production_line_id: Mapped[int] = mapped_column(ForeignKey("production_lines.id", ondelete="RESTRICT"))
+    # Planned production day (facility local date) - lets reconciliation find batches with no data at all.
+    production_date: Mapped[date] = mapped_column(Date)
     planned_quantity: Mapped[int] = mapped_column(Integer)
     # Quantity reported complete by the partner MES when the batch closes (system of record
     # for the partner); compared against serial-level data by reconciliation.

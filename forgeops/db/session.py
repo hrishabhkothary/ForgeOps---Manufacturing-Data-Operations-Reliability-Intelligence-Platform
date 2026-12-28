@@ -9,10 +9,14 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Literal
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Any, Literal
 
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -24,6 +28,23 @@ EngineKind = Literal["app", "readonly", "owner"]
 _lock = threading.Lock()
 _engines: dict[tuple[EngineKind, str], Engine] = {}
 _factories: dict[tuple[EngineKind, str], sessionmaker[Session]] = {}
+
+
+def _json_default(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, set | frozenset | tuple):
+        return list(value)
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def json_dumps(value: Any) -> str:
+    """JSON serializer used for every JSONB column (handles Decimal, dates and enums)."""
+    return json.dumps(value, default=_json_default)
 
 
 def _build_engine(kind: EngineKind, database: str) -> Engine:
@@ -46,6 +67,7 @@ def _build_engine(kind: EngineKind, database: str) -> Engine:
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_recycle=1800,
+        json_serializer=json_dumps,
         connect_args={"application_name": f"forgeops-{kind}", "options": options, "connect_timeout": 10},
     )
 
