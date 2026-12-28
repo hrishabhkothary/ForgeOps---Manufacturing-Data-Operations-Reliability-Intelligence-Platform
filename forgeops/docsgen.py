@@ -490,22 +490,269 @@ def render_sql_reference() -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+# --------------------------------------------------------------------------- Postman collection
+
+POSTMAN_FILE = PROJECT_ROOT / "postman" / "ForgeOps.postman_collection.json"
+
+# Example request bodies (valid against the API schemas) for the collection.
+BODY_EXAMPLES: dict[str, Any] = {
+    "TicketCreate": {
+        "title": "Kestrel events for FAC-01 arriving late",
+        "description": "Events from FAC-01 arrive about two hours after production. Please investigate.",
+        "ticket_type": "INCIDENT",
+        "category": "DATA_SYNC",
+        "severity": "SEV2",
+        "partner_code": "KAG",
+        "facility_code": "FAC-01",
+    },
+    "TicketUpdate": {"severity": "SEV2", "owner_team": "Manufacturing Data Operations"},
+    "TransitionRequest": {"to_status": "INVESTIGATING", "note": "Starting the investigation"},
+    "AssignRequest": {"assignee_username": "analyst", "note": "Taking this one"},
+    "NoteRequest": {"note": "Checked SQL-02 for the production day.", "is_internal": True},
+    "EvidenceRequest": {
+        "evidence_type": "SQL_QUERY_RUN",
+        "reference": "SQLR-001000",
+        "title": "Batches without events",
+    },
+    "EscalateRequest": {"reason": "Partner engineering needed to confirm the export change"},
+    "RcaStatusRequest": {"status": "IN_REVIEW", "note": "Ready for review"},
+    "CatalogRunRequest": {"parameters": {}, "explain": False},
+    "AdhocRequest": {"sql": "SELECT facility_code, city, timezone FROM facilities ORDER BY facility_code"},
+    "InvestigationRequest": {
+        "question": "Production records from Facility 04 have not synchronised. Investigate.",
+        "mode": "offline",
+    },
+    "SaveRcaDraftRequest": {"confirm": True},
+    "AttachRequest": {"ticket_number": "{{ticket_number}}"},
+    "ReconRequest": {
+        "recon_type": "PARTNER_VS_INTERNAL_PRODUCTION",
+        "period_start": "{{period_start}}",
+        "period_end": "{{period_end}}",
+        "partner_code": "ACW",
+    },
+    "DqRunRequest": {"rule_codes": ["DQ-001", "DQ-002"]},
+    "FindingUpdate": {"status": "ACKNOWLEDGED", "note": "Under investigation"},
+    "RuleUpdate": {"is_enabled": True},
+    "BulkReprocessRequest": {"run_uid": "{{run_uid}}", "limit": 500},
+    "ReprocessRequest": {"note": "Partner confirmed the data"},
+    "DiscardRequest": {"reason": "Test record sent by the partner by mistake"},
+    "SchemaFromDriftRequest": {"run_uid": "{{run_uid}}", "partner_code": "ACW", "record_type": "PRODUCTION_EVENT"},
+    "SchemaDecision": {"note": "Confirmed with the partner's change notice"},
+    "PullRequest": {"max_pages": 3},
+    "StreamRequest": {"devices": 2, "process": True},
+    "WebhookTestRequest": {"devices": 1},
+    "SimulatorConfigUpdate": {"failure_rate": 0.3, "outage": False},
+    "UserCreate": {
+        "username": "new.analyst",
+        "full_name": "New Analyst",
+        "email": "new.analyst@example.com",
+        "role": "TECHNICAL_ANALYST",
+        "password": "Choose-A-Strong-Passw0rd",
+    },
+    "UserUpdate": {"unlock": True},
+    "SlaPolicyUpdate": {"response_minutes": 30, "resolution_minutes": 480, "escalation_after_minutes": 240},
+    # A Kestrel-format event. Unless the identifiers match an open batch in your data, the record is
+    # quarantined with a reference error - which demonstrates validation and the dead-letter queue.
+    "RecordsIn": {
+        "record_type": "PRODUCTION_EVENT",
+        "source_name": "postman",
+        "records": [
+            {
+                "eventId": "KAG-EV-POSTMAN000001",
+                "site": "FAC-01",
+                "line": "FAC01-L01",
+                "workOrder": "WO-2600001",
+                "lot": "B-01-261226-L01",
+                "serialNo": "HW3-000999001",
+                "model": "HLW-S3",
+                "operation": "KITTING",
+                "outcome": "PASS",
+                "occurredAt": "2026-12-26T08:00:00Z",
+                "stationId": "FAC01-L01-KT01",
+            }
+        ],
+    },
+}
+
+PATH_VARIABLES = {
+    "ticket_number": "FOPS-PQY-001026",
+    "finding_number": "DQF-001000",
+    "dlq_uid": "DLQ-001000",
+    "run_uid": "ING-001000",
+    "schema_id": "1",
+    "query_id": "SQL-02",
+    "uid": "RIQ-001000",
+    "slug": "runbook-partner-schema-changes",
+    "batch_number": "B-04-261226-L01",
+    "serial_number": "HB2-001400001",
+    "lot_number": "LOT-0001",
+    "integration_code": "KAG-REST-PULL",
+    "partner_code": "ACW",
+    "partner": "KAG",
+    "username": "analyst",
+    "severity": "SEV2",
+    "rule_code": "DQ-002",
+}
+
+WEBHOOK_PRE_REQUEST = [
+    "// Signs the raw body like a partner would: X-ForgeOps-Signature: t=<unix>,v1=HMAC_SHA256(secret, '<t>.<body>')",
+    "// Get the secret with:  python -m forgeops.cli partner-credentials --partner NDS",
+    "const ts = Math.floor(Date.now() / 1000).toString();",
+    "const body = pm.request.body.raw;",
+    "const mac = CryptoJS.HmacSHA256(ts + '.' + body, pm.collectionVariables.get('nds_webhook_secret')).toString();",
+    "pm.request.headers.upsert({key: 'X-ForgeOps-Signature', value: 't=' + ts + ',v1=' + mac});",
+]
+
+WEBHOOK_EXAMPLE = {
+    "webhook_id": "wh_postman_0001",
+    "event_type": "production.event",
+    "sent_at": "2026-12-26T10:00:00Z",
+    "data": {"events": []},
+}
+
+
+def _postman_url(path: str, query: dict[str, str] | None = None) -> dict[str, Any]:
+    templated = re.sub(r"\{(\w+)\}", r"{{\1}}", path)
+    url: dict[str, Any] = {
+        "raw": "{{baseUrl}}" + templated,
+        "host": ["{{baseUrl}}"],
+        "path": [p for p in templated.split("/") if p],
+    }
+    if query:
+        url["raw"] += "?" + "&".join(f"{k}={v}" for k, v in query.items())
+        url["query"] = [{"key": k, "value": v} for k, v in query.items()]
+    return url
+
+
+def render_postman_collection() -> str:
+    import json
+
+    from forgeops.api.app import create_app
+
+    app = create_app()
+    spec = app.openapi()
+    folders: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in sorted(_api_routes(app), key=lambda x: (x.path, sorted(x.methods))):
+        tag = (r.tags or ["Other"])[0]
+        perms, authenticated = _route_permissions(r)
+        for method in sorted(r.methods):
+            op = spec["paths"].get(r.path_format, {}).get(method.lower(), {})
+            summary = r.summary or r.name.replace("_", " ")
+            description = op.get("description") or ""
+            if perms:
+                description = f"Requires permission: {', '.join(perms)}. {description}".strip()
+            request: dict[str, Any] = {"method": method, "header": [], "url": _postman_url(r.path)}
+            item: dict[str, Any] = {"name": summary, "request": request}
+            content = op.get("requestBody", {}).get("content", {})
+            if "application/json" in content:
+                ref = content["application/json"].get("schema", {}).get("$ref", "")
+                example = BODY_EXAMPLES.get(ref.rsplit("/", 1)[-1], {})
+                request["header"].append({"key": "Content-Type", "value": "application/json"})
+                request["body"] = {
+                    "mode": "raw",
+                    "raw": json.dumps(example, indent=2),
+                    "options": {"raw": {"language": "json"}},
+                }
+            elif "application/x-www-form-urlencoded" in content:  # sign-in
+                request["body"] = {
+                    "mode": "urlencoded",
+                    "urlencoded": [
+                        {"key": "username", "value": "{{username}}"},
+                        {"key": "password", "value": "{{password}}"},
+                    ],
+                }
+                request["auth"] = {"type": "noauth"}
+                item["event"] = [
+                    {
+                        "listen": "test",
+                        "script": {
+                            "type": "text/javascript",
+                            "exec": [
+                                "pm.test('signed in', () => pm.response.to.have.status(200));",
+                                "pm.collectionVariables.set('token', pm.response.json().access_token);",
+                            ],
+                        },
+                    }
+                ]
+            elif "multipart/form-data" in content:  # file upload
+                request["body"] = {
+                    "mode": "formdata",
+                    "formdata": [
+                        {"key": "partner_code", "value": "ACW", "type": "text"},
+                        {"key": "file", "type": "file", "src": []},
+                    ],
+                }
+            if r.path == "/api/v1/partnersync/webhooks/{partner_code}" and method == "POST":
+                request["auth"] = {"type": "noauth"}
+                request["url"] = _postman_url("/api/v1/partnersync/webhooks/NDS")
+                request["body"] = {"mode": "raw", "raw": json.dumps(WEBHOOK_EXAMPLE, indent=2)}
+                request["header"] = [{"key": "Content-Type", "value": "application/json"}]
+                item["event"] = [
+                    {"listen": "prerequest", "script": {"type": "text/javascript", "exec": WEBHOOK_PRE_REQUEST}}
+                ]
+                description = "Partner webhook (HMAC-signed by the pre-request script). " + description
+            elif r.path in SPECIAL_AUTH:
+                request["auth"] = {"type": "noauth"}
+                request["header"].append({"key": "X-Partner-Api-Key", "value": "{{partner_api_key}}"})
+                description = f"{SPECIAL_AUTH[r.path]}. {description}".strip()
+            elif not authenticated and not perms and "auth" not in request:
+                request["auth"] = {"type": "noauth"}
+            if description:
+                request["description"] = description
+            folders[tag].append(item)
+    variables = {
+        "baseUrl": "http://127.0.0.1:8000",
+        "username": "analyst",
+        "password": "ForgeOps-Demo-2026!",
+        "token": "",
+        "period_start": "2026-12-20",
+        "period_end": "2026-12-26",
+        "nds_webhook_secret": "",
+        "partner_api_key": "",
+        **PATH_VARIABLES,
+    }
+    collection = {
+        "info": {
+            "name": "ForgeOps API",
+            "description": (
+                "Every ForgeOps API operation, generated from the FastAPI application "
+                "(python -m forgeops.cli docs postman). Run 'Authentication > Sign in and obtain a bearer token' "
+                "first: it stores the token used by every other request. Demo credentials are synthetic "
+                "(see docs/12). Identifiers in the collection variables come from the default demo dataset; "
+                "replace them with values from list endpoints if your data differs."
+            ),
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+        },
+        "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{token}}", "type": "string"}]},
+        "variable": [{"key": k, "value": v} for k, v in variables.items()],
+        "item": [
+            {"name": tag, "item": folders[tag]} for tag in sorted(folders, key=lambda t: (t != "Authentication", t))
+        ],
+    }
+    return json.dumps(collection, indent=2, ensure_ascii=False) + "\n"
+
+
 RENDERERS = {
     "database": render_database_reference,
     "api": render_api_reference,
     "sql-handbook": render_sql_reference,
+    "postman": render_postman_collection,
 }
+
+
+def _target_path(target: str) -> Path:
+    return POSTMAN_FILE if target == "postman" else REFERENCE_DIR / TARGET_FILES[target]
 
 
 def render(target: str) -> dict[Path, str]:
     targets = list(RENDERERS) if target == "all" else [target]
-    return {REFERENCE_DIR / TARGET_FILES[t]: RENDERERS[t]() for t in targets}
+    return {_target_path(t): RENDERERS[t]() for t in targets}
 
 
 def generate(target: str) -> list[Path]:
-    REFERENCE_DIR.mkdir(parents=True, exist_ok=True)
     written = []
     for path, content in render(target).items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8", newline="\n")
         written.append(path)
     return written

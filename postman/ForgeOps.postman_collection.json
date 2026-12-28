@@ -1,0 +1,2812 @@
+{
+  "info": {
+    "name": "ForgeOps API",
+    "description": "Every ForgeOps API operation, generated from the FastAPI application (python -m forgeops.cli docs postman). Run 'Authentication > Sign in and obtain a bearer token' first: it stores the token used by every other request. Demo credentials are synthetic (see docs/12). Identifiers in the collection variables come from the default demo dataset; replace them with values from list endpoints if your data differs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "username",
+      "value": "analyst"
+    },
+    {
+      "key": "password",
+      "value": "ForgeOps-Demo-2026!"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "period_start",
+      "value": "2026-12-20"
+    },
+    {
+      "key": "period_end",
+      "value": "2026-12-26"
+    },
+    {
+      "key": "nds_webhook_secret",
+      "value": ""
+    },
+    {
+      "key": "partner_api_key",
+      "value": ""
+    },
+    {
+      "key": "ticket_number",
+      "value": "FOPS-PQY-001026"
+    },
+    {
+      "key": "finding_number",
+      "value": "DQF-001000"
+    },
+    {
+      "key": "dlq_uid",
+      "value": "DLQ-001000"
+    },
+    {
+      "key": "run_uid",
+      "value": "ING-001000"
+    },
+    {
+      "key": "schema_id",
+      "value": "1"
+    },
+    {
+      "key": "query_id",
+      "value": "SQL-02"
+    },
+    {
+      "key": "uid",
+      "value": "RIQ-001000"
+    },
+    {
+      "key": "slug",
+      "value": "runbook-partner-schema-changes"
+    },
+    {
+      "key": "batch_number",
+      "value": "B-04-261226-L01"
+    },
+    {
+      "key": "serial_number",
+      "value": "HB2-001400001"
+    },
+    {
+      "key": "lot_number",
+      "value": "LOT-0001"
+    },
+    {
+      "key": "integration_code",
+      "value": "KAG-REST-PULL"
+    },
+    {
+      "key": "partner_code",
+      "value": "ACW"
+    },
+    {
+      "key": "partner",
+      "value": "KAG"
+    },
+    {
+      "key": "severity",
+      "value": "SEV2"
+    },
+    {
+      "key": "rule_code",
+      "value": "DQ-002"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Sign in and obtain a bearer token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{username}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('signed in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke the current token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Current user, role and permissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Administration",
+      "item": [
+        {
+          "name": "List roles and their permissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles"
+              ]
+            },
+            "description": "Requires permission: users:manage."
+          }
+        },
+        {
+          "name": "Update the SLA targets of one severity",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/sla-policies/{{severity}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "sla-policies",
+                "{{severity}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"response_minutes\": 30,\n  \"resolution_minutes\": 480,\n  \"escalation_after_minutes\": 240\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: settings:manage."
+          }
+        },
+        {
+          "name": "Versions, configuration summary (secrets masked) and data volumes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/system",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "system"
+              ]
+            },
+            "description": "Requires permission: settings:manage."
+          }
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users"
+              ]
+            },
+            "description": "Requires permission: users:manage."
+          }
+        },
+        {
+          "name": "Create a user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"new.analyst\",\n  \"full_name\": \"New Analyst\",\n  \"email\": \"new.analyst@example.com\",\n  \"role\": \"TECHNICAL_ANALYST\",\n  \"password\": \"Choose-A-Strong-Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: users:manage."
+          }
+        },
+        {
+          "name": "Update a user (role, active flag, password reset, unlock)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{username}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                "{{username}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unlock\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: users:manage."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Audit",
+      "item": [
+        {
+          "name": "Search the audit trail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit/logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "logs"
+              ]
+            },
+            "description": "Requires permission: audit:read."
+          }
+        },
+        {
+          "name": "Counts by action and outcome",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/audit/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit",
+                "summary"
+              ]
+            },
+            "description": "Requires permission: audit:read."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Definition and data source of every dashboard metric",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/metric-definitions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "metric-definitions"
+              ]
+            },
+            "description": "Requires permission: dashboard:read."
+          }
+        },
+        {
+          "name": "KPIs, production analytics, quality, integration and support metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/dashboard/overview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "dashboard",
+                "overview"
+              ]
+            },
+            "description": "Requires permission: dashboard:read."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Data quality",
+      "item": [
+        {
+          "name": "List data-quality findings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/findings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "findings"
+              ]
+            },
+            "description": "Requires permission: dq:read."
+          }
+        },
+        {
+          "name": "Get one data-quality finding",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/findings/{{finding_number}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "findings",
+                "{{finding_number}}"
+              ]
+            },
+            "description": "Requires permission: dq:read."
+          }
+        },
+        {
+          "name": "Acknowledge / resolve / mark false positive",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/findings/{{finding_number}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "findings",
+                "{{finding_number}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACKNOWLEDGED\",\n  \"note\": \"Under investigation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: dq:manage."
+          }
+        },
+        {
+          "name": "Raise (or link) an incident for a finding",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/findings/{{finding_number}}/incident",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "findings",
+                "{{finding_number}}",
+                "incident"
+              ]
+            },
+            "description": "Requires permission: incidents:write."
+          }
+        },
+        {
+          "name": "Re-run the rule; resolve only if no longer reproduced",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/findings/{{finding_number}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "findings",
+                "{{finding_number}}",
+                "verify"
+              ]
+            },
+            "description": "Requires permission: dq:manage."
+          }
+        },
+        {
+          "name": "List data-quality rules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/rules",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "rules"
+              ]
+            },
+            "description": "Requires permission: dq:read."
+          }
+        },
+        {
+          "name": "Enable/disable a rule or tune its thresholds (administrators)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/rules/{{rule_code}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "rules",
+                "{{rule_code}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: settings:manage."
+          }
+        },
+        {
+          "name": "List data-quality runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "runs"
+              ]
+            },
+            "description": "Requires permission: dq:read."
+          }
+        },
+        {
+          "name": "Run data-quality rules now (persists findings)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rule_codes\": [\n    \"DQ-001\",\n    \"DQ-002\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: dq:run."
+          }
+        },
+        {
+          "name": "Findings detected per day and rule",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/data-quality/trends",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "data-quality",
+                "trends"
+              ]
+            },
+            "description": "Requires permission: dq:read."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Liveness probe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Readiness: database connectivity and migration revision",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health/ready",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health",
+                "ready"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Incidents & RCA",
+      "item": [
+        {
+          "name": "List tickets with filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents"
+              ]
+            },
+            "description": "Requires permission: incidents:read."
+          }
+        },
+        {
+          "name": "Create a ticket (partners may only raise partner queries)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Kestrel events for FAC-01 arriving late\",\n  \"description\": \"Events from FAC-01 arrive about two hours after production. Please investigate.\",\n  \"ticket_type\": \"INCIDENT\",\n  \"category\": \"DATA_SYNC\",\n  \"severity\": \"SEV2\",\n  \"partner_code\": \"KAG\",\n  \"facility_code\": \"FAC-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: incidents:read."
+          }
+        },
+        {
+          "name": "Users who can own tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/assignees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "assignees"
+              ]
+            },
+            "description": "Requires permission: incidents:read."
+          }
+        },
+        {
+          "name": "MTTR, first response, SLA compliance and recurrence",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "metrics"
+              ]
+            },
+            "description": "Requires permission: incidents:read."
+          }
+        },
+        {
+          "name": "Open tickets breaching or at risk of breaching SLA",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/sla-at-risk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "sla-at-risk"
+              ]
+            },
+            "description": "Requires permission: incidents:read."
+          }
+        },
+        {
+          "name": "Configured SLA targets per severity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/sla-policies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "sla-policies"
+              ]
+            },
+            "description": "Requires permission: incidents:read."
+          }
+        },
+        {
+          "name": "Ticket with full history, evidence, SLA and RCA",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}"
+              ]
+            },
+            "description": "Requires permission: incidents:read."
+          }
+        },
+        {
+          "name": "Update ticket fields",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"severity\": \"SEV2\",\n  \"owner_team\": \"Manufacturing Data Operations\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: incidents:write."
+          }
+        },
+        {
+          "name": "Assign the ticket to an analyst",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/assign",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "assign"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignee_username\": \"analyst\",\n  \"note\": \"Taking this one\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: incidents:write."
+          }
+        },
+        {
+          "name": "Escalate the ticket (reason required, maximum level 3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/escalate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "escalate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Partner engineering needed to confirm the export change\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: incidents:write."
+          }
+        },
+        {
+          "name": "Attach evidence to the ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/evidence",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "evidence"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evidence_type\": \"SQL_QUERY_RUN\",\n  \"reference\": \"SQLR-001000\",\n  \"title\": \"Batches without events\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: incidents:write."
+          }
+        },
+        {
+          "name": "Add a note to the ticket history",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "notes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Checked SQL-02 for the production day.\",\n  \"is_internal\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: incidents:write."
+          }
+        },
+        {
+          "name": "Root cause analysis document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/rca",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "rca"
+              ]
+            },
+            "description": "Requires permission: rca:read."
+          }
+        },
+        {
+          "name": "Create or update the RCA draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/rca",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "rca"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: rca:write."
+          }
+        },
+        {
+          "name": "RCA rendered as a Markdown report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/rca/report.md",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "rca",
+                "report.md"
+              ]
+            },
+            "description": "Requires permission: rca:read."
+          }
+        },
+        {
+          "name": "Move RCA DRAFT -> IN_REVIEW -> APPROVED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/rca/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "rca",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_REVIEW\",\n  \"note\": \"Ready for review\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: rca:read."
+          }
+        },
+        {
+          "name": "Change the ticket status (validated state machine)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/incidents/{{ticket_number}}/transition",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "incidents",
+                "{{ticket_number}}",
+                "transition"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"to_status\": \"INVESTIGATING\",\n  \"note\": \"Starting the investigation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: incidents:write."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Knowledge base",
+      "item": [
+        {
+          "name": "Search or list runbooks (PostgreSQL full-text search)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/kb/articles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "kb",
+                "articles"
+              ]
+            },
+            "description": "Requires permission: kb:read."
+          }
+        },
+        {
+          "name": "Get one knowledge-base article",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/kb/articles/{{slug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "kb",
+                "articles",
+                "{{slug}}"
+              ]
+            },
+            "description": "Requires permission: kb:read."
+          }
+        },
+        {
+          "name": "Reload runbooks from knowledge_base/*.md (administrators)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/kb/reload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "kb",
+                "reload"
+              ]
+            },
+            "description": "Requires permission: settings:manage."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Manufacturing data",
+      "item": [
+        {
+          "name": "List production batches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/batches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "batches"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "Batch detail: devices, event completeness and duplicate events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/batches/{{batch_number}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "batches",
+                "{{batch_number}}"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "Downstream impact of a component lot (recursive)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/component-lots/{{lot_number}}/trace",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "component-lots",
+                "{{lot_number}}",
+                "trace"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "Full traceability for a serial number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/devices/{{serial_number}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "devices",
+                "{{serial_number}}"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "List production events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "events"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "List facilities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/facilities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "facilities"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "List production lines",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/lines",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "lines"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "List manufacturing partners",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/partners",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "partners"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "List product models",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "products"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "List shipments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/shipments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "shipments"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        },
+        {
+          "name": "List work orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/manufacturing/work-orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "manufacturing",
+                "work-orders"
+              ]
+            },
+            "description": "Requires permission: manufacturing:read."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Partner API simulator",
+      "item": [
+        {
+          "name": "Simulated partner production-events API (Bearer = partner API key)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Partner-Api-Key",
+                "value": "{{partner_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/simulator/{{partner}}/v2/production-events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "simulator",
+                "{{partner}}",
+                "v2",
+                "production-events"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Partner API key (simulated partner system)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "PartnerSync",
+      "item": [
+        {
+          "name": "Run the scheduled batch job now (drop folder + due retries)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/batch/run",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "batch",
+                "run"
+              ]
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "List dead-letter entries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/dlq",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "dlq"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "Bulk replay by run, partner or error code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/dlq/reprocess-batch",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "dlq",
+                "reprocess-batch"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"run_uid\": \"{{run_uid}}\",\n  \"limit\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:reprocess."
+          }
+        },
+        {
+          "name": "Get one dead-letter entry with its raw payload",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/dlq/{{dlq_uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "dlq",
+                "{{dlq_uid}}"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "Discard a dead-letter entry (reason required; the entry is kept)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/dlq/{{dlq_uid}}/discard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "dlq",
+                "{{dlq_uid}}",
+                "discard"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Test record sent by the partner by mistake\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:reprocess."
+          }
+        },
+        {
+          "name": "Replay one entry through the pipeline (optionally corrected)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/dlq/{{dlq_uid}}/reprocess",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "dlq",
+                "{{dlq_uid}}",
+                "reprocess"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Partner confirmed the data\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:reprocess."
+          }
+        },
+        {
+          "name": "Integrations with health status and metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/integrations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "integrations"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "Request volume, errors and latency over time for one integration",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/integrations/{{integration_code}}/timeseries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "integrations",
+                "{{integration_code}}",
+                "timeseries"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "REST push: a partner submits JSON records",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Partner-Api-Key",
+                "value": "{{partner_api_key}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/partners/{{partner_code}}/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "partners",
+                "{{partner_code}}",
+                "records"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"record_type\": \"PRODUCTION_EVENT\",\n  \"source_name\": \"postman\",\n  \"records\": [\n    {\n      \"eventId\": \"KAG-EV-POSTMAN000001\",\n      \"site\": \"FAC-01\",\n      \"line\": \"FAC01-L01\",\n      \"workOrder\": \"WO-2600001\",\n      \"lot\": \"B-01-261226-L01\",\n      \"serialNo\": \"HW3-000999001\",\n      \"model\": \"HLW-S3\",\n      \"operation\": \"KITTING\",\n      \"outcome\": \"PASS\",\n      \"occurredAt\": \"2026-12-26T08:00:00Z\",\n      \"stationId\": \"FAC01-L01-KT01\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Partner API key header `X-Partner-Api-Key`."
+          }
+        },
+        {
+          "name": "Poll the partner REST API now (retries with backoff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/pull/{{partner_code}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "pull",
+                "{{partner_code}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"max_pages\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "Recent ingestion runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "runs"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "Run detail with per-record outcomes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/runs/{{run_uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "runs",
+                "{{run_uid}}"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "List schema drift observations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/schema-drift",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "schema-drift"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "List schema versions in the registry",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/schemas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "schemas"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "Propose a new schema version",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/schemas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "schemas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "Draft a schema version from detected drift",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/schemas/from-drift",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "schemas",
+                "from-drift"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"run_uid\": \"{{run_uid}}\",\n  \"partner_code\": \"ACW\",\n  \"record_type\": \"PRODUCTION_EVENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "Approve a proposed schema (administrators)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/schemas/{{schema_id}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "schemas",
+                "{{schema_id}}",
+                "approve"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Confirmed with the partner's change notice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:schema_manage."
+          }
+        },
+        {
+          "name": "Reject a proposed schema version",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/schemas/{{schema_id}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "schemas",
+                "{{schema_id}}",
+                "reject"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Confirmed with the partner's change notice\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:schema_manage."
+          }
+        },
+        {
+          "name": "Simulated partner API settings (demonstration only)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/simulator",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "simulator"
+              ]
+            },
+            "description": "Requires permission: partnersync:read."
+          }
+        },
+        {
+          "name": "Inject failures into the simulated Kestrel API",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/simulator",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "simulator"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"failure_rate\": 0.3,\n  \"outage\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "Process queued stream records (FOR UPDATE SKIP LOCKED)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/stream/process",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "stream",
+                "process"
+              ]
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "Simulate stream messages and process the queue",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/stream/{{partner_code}}/simulate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "stream",
+                "{{partner_code}}",
+                "simulate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"devices\": 2,\n  \"process\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "Upload a partner CSV or JSON file",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "uploads"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "partner_code",
+                  "value": "ACW",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        },
+        {
+          "name": "Signed partner webhook (HMAC-SHA256, X-ForgeOps-Signature)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/webhooks/NDS",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "webhooks",
+                "NDS"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"webhook_id\": \"wh_postman_0001\",\n  \"event_type\": \"production.event\",\n  \"sent_at\": \"2026-12-26T10:00:00Z\",\n  \"data\": {\n    \"events\": []\n  }\n}"
+            },
+            "description": "Partner webhook (HMAC-signed by the pre-request script). "
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signs the raw body like a partner would: X-ForgeOps-Signature: t=<unix>,v1=HMAC_SHA256(secret, '<t>.<body>')",
+                  "// Get the secret with:  python -m forgeops.cli partner-credentials --partner NDS",
+                  "const ts = Math.floor(Date.now() / 1000).toString();",
+                  "const body = pm.request.body.raw;",
+                  "const mac = CryptoJS.HmacSHA256(ts + '.' + body, pm.collectionVariables.get('nds_webhook_secret')).toString();",
+                  "pm.request.headers.upsert({key: 'X-ForgeOps-Signature', value: 't=' + ts + ',v1=' + mac});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send a correctly signed test webhook through the endpoint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/partnersync/webhooks/{{partner_code}}/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "partnersync",
+                "webhooks",
+                "{{partner_code}}",
+                "test"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"devices\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: partnersync:ingest."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reconciliation",
+      "item": [
+        {
+          "name": "Compute a reconciliation without persisting it",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reconciliation/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reconciliation",
+                "preview"
+              ]
+            },
+            "description": "Requires permission: reconciliation:read."
+          }
+        },
+        {
+          "name": "List reconciliation runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reconciliation/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reconciliation",
+                "runs"
+              ]
+            },
+            "description": "Requires permission: reconciliation:read."
+          }
+        },
+        {
+          "name": "Run a reconciliation and persist its exceptions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reconciliation/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reconciliation",
+                "runs"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recon_type\": \"PARTNER_VS_INTERNAL_PRODUCTION\",\n  \"period_start\": \"{{period_start}}\",\n  \"period_end\": \"{{period_end}}\",\n  \"partner_code\": \"ACW\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: reconciliation:run."
+          }
+        },
+        {
+          "name": "Get a reconciliation run with its exceptions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reconciliation/runs/{{run_uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reconciliation",
+                "runs",
+                "{{run_uid}}"
+              ]
+            },
+            "description": "Requires permission: reconciliation:read."
+          }
+        },
+        {
+          "name": "List reconciliation types and what each compares",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reconciliation/types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reconciliation",
+                "types"
+              ]
+            },
+            "description": "Requires permission: reconciliation:read."
+          }
+        }
+      ]
+    },
+    {
+      "name": "ResolveIQ AI copilot",
+      "item": [
+        {
+          "name": "List recent investigations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/investigations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "investigations"
+              ]
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        },
+        {
+          "name": "Run an investigation (offline engine or live LLM)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/investigations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "investigations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Production records from Facility 04 have not synchronised. Investigate.\",\n  \"mode\": \"offline\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        },
+        {
+          "name": "Get an investigation with its tool calls and report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/investigations/{{uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "investigations",
+                "{{uid}}"
+              ]
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        },
+        {
+          "name": "Attach the investigation to a ticket as evidence",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/investigations/{{uid}}/attach",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "investigations",
+                "{{uid}}",
+                "attach"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket_number\": \"{{ticket_number}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        },
+        {
+          "name": "Human-confirmed: store the AI RCA draft on the ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/investigations/{{uid}}/save-rca-draft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "investigations",
+                "{{uid}}",
+                "save-rca-draft"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        },
+        {
+          "name": "Sample investigation questions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/sample-questions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "sample-questions"
+              ]
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        },
+        {
+          "name": "Which engine is active (live provider or offline) - no secrets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "status"
+              ]
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        },
+        {
+          "name": "Approved tool catalog with JSON input schemas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/resolveiq/tools",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "resolveiq",
+                "tools"
+              ]
+            },
+            "description": "Requires permission: resolveiq:use."
+          }
+        }
+      ]
+    },
+    {
+      "name": "SQL Investigation Lab",
+      "item": [
+        {
+          "name": "Execute validated ad-hoc SELECT / WITH / EXPLAIN (analysts)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sqllab/adhoc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sqllab",
+                "adhoc"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sql\": \"SELECT facility_code, city, timezone FROM facilities ORDER BY facility_code\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: sqllab:adhoc."
+          }
+        },
+        {
+          "name": "Catalog of investigation queries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sqllab/queries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sqllab",
+                "queries"
+              ]
+            },
+            "description": "Requires permission: sqllab:catalog."
+          }
+        },
+        {
+          "name": "Query metadata, SQL and parameter form",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sqllab/queries/{{query_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sqllab",
+                "queries",
+                "{{query_id}}"
+              ]
+            },
+            "description": "Requires permission: sqllab:catalog."
+          }
+        },
+        {
+          "name": "Execute a catalog query (read-only role)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sqllab/queries/{{query_id}}/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sqllab",
+                "queries",
+                "{{query_id}}",
+                "execute"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"parameters\": {},\n  \"explain\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requires permission: sqllab:catalog."
+          }
+        },
+        {
+          "name": "Execution history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sqllab/runs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sqllab",
+                "runs"
+              ]
+            },
+            "description": "Requires permission: sqllab:catalog."
+          }
+        },
+        {
+          "name": "Get one logged query run",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/sqllab/runs/{{run_uid}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "sqllab",
+                "runs",
+                "{{run_uid}}"
+              ]
+            },
+            "description": "Requires permission: sqllab:catalog."
+          }
+        }
+      ]
+    }
+  ]
+}

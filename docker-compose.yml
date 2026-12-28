@@ -1,0 +1,59 @@
+# ForgeOps on Docker Compose (OPTIONAL - not executed during development; see docs/13_Deployment_Guide.md).
+#
+# Prerequisites:  a .env file next to this file (python -m forgeops.cli init-env, or copy .env.example and fill in
+# every <generated> value) and POSTGRES_SUPERUSER_PASSWORD set in that .env for the database container.
+#
+#   docker compose up --build        then open http://127.0.0.1:8501
+#   docker compose down              (add -v to delete the database volume - destructive)
+#
+# Ports are published on 127.0.0.1 only. The api container applies migrations and loads the demo data once
+# (seeding is idempotent), then serves the API.
+services:
+  db:
+    image: postgres:17
+    env_file: .env
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/sql:/forgeops-sql:ro
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      FORGEOPS_DB_HOST: db
+      FORGEOPS_DB_PORT: "5432"
+      FORGEOPS_API_HOST: 0.0.0.0
+    command: >
+      sh -c "python -m forgeops.cli migrate &&
+             python -m forgeops.cli seed &&
+             python -m forgeops.cli kb-load &&
+             python -m forgeops.cli serve-api"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  ui:
+    build: .
+    env_file: .env
+    environment:
+      FORGEOPS_DB_HOST: db
+      FORGEOPS_API_BASE_URL: http://api:8000
+      STREAMLIT_SERVER_ADDRESS: 0.0.0.0
+    command: ["python", "-m", "forgeops.cli", "serve-ui"]
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

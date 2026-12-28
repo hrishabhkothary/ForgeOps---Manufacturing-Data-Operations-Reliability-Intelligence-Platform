@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "forgeops-resolveiq": {
+      "type": "stdio",
+      "command": "E:/ForgeOps/.venv/Scripts/python.exe",
+      "args": ["-m", "forgeops.resolveiq.mcp_server"]
+    }
+  }
+}

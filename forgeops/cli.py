@@ -172,6 +172,28 @@ def cmd_mcp(_: argparse.Namespace) -> int:
     return 0
 
 
+@command("mcp-config", "Print the Claude Code registration command and .mcp.json entry for this checkout")
+def cmd_mcp_config(_: argparse.Namespace) -> int:
+    from forgeops.config import PROJECT_ROOT
+
+    python = sys.executable
+    print("Register the ForgeOps ResolveIQ MCP server with Claude Code (run in a terminal, not inside Python):\n")
+    print(f'  claude mcp add --transport stdio forgeops-resolveiq -- "{python}" -m forgeops.resolveiq.mcp_server\n')
+    print("Add --scope user to make it available in every project. Check it with:  claude mcp list   or /mcp\n")
+    print(f"Or put this in {PROJECT_ROOT / '.mcp.json'} (project scope; Claude Code asks you to approve it):\n")
+    entry = {
+        "mcpServers": {
+            "forgeops-resolveiq": {
+                "type": "stdio",
+                "command": python.replace("\\", "/"),
+                "args": ["-m", "forgeops.resolveiq.mcp_server"],
+            }
+        }
+    }
+    print(json.dumps(entry, indent=2))
+    return 0
+
+
 def _add_partner_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--partner", required=True, help="Partner code, e.g. NDS")
 
@@ -267,7 +289,7 @@ def cmd_serve_ui(args: argparse.Namespace) -> int:
 
 
 def _add_docs_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("target", choices=["sql-handbook", "database", "api", "all"])
+    p.add_argument("target", choices=["sql-handbook", "database", "api", "postman", "all"])
 
 
 @command("docs", "Regenerate the generated reference sections of the documentation", _add_docs_args)
