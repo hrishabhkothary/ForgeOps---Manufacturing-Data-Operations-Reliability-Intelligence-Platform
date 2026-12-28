@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -61,8 +61,6 @@ def decode_access_token(token: str) -> TokenClaims:
         raise AuthenticationError("Session expired - please sign in again", code="token_expired") from exc
     except jwt.InvalidTokenError as exc:
         raise AuthenticationError("Invalid authentication token", code="invalid_token") from exc
-    from datetime import UTC
-
     return TokenClaims(
         user_id=int(payload["sub"]),
         username=str(payload.get("usr", "")),

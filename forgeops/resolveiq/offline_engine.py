@@ -85,6 +85,11 @@ DISCLAIMER = (
 )
 
 
+def _next_day(day: date) -> str:
+    """Partner files for a production day usually arrive the next morning: look one day past it."""
+    return (day + timedelta(days=1)).isoformat()
+
+
 class OfflineInvestigator:
     def __init__(self, ctx: ToolContext, call: Callable[[str, dict[str, Any]], ToolCallRecord]):
         self.ctx = ctx
@@ -281,7 +286,9 @@ class OfflineInvestigator:
         findings: list[ReportFinding] = []
         hyps: list[Hypothesis] = []
         recs: list[Recommendation] = []
-        logs = self._run("query_integration_logs", partner_code=partner, facility_code=facility, days=3)
+        logs = self._run(
+            "query_integration_logs", partner_code=partner, facility_code=facility, days=3, end_date=_next_day(target)
+        )
         sql02 = self._sql("SQL-02", production_date=target)
         zero = [r for r in self._rows(sql02) if not facility or r["facility_code"] == facility]
         if zero:
@@ -689,7 +696,9 @@ class OfflineInvestigator:
             partner, "KAG-REST-PULL"
         )
         sql19 = self._sql("SQL-19", integration_code=code)
-        logs = self._run("query_integration_logs", partner_code=partner, days=7, only_problems=True)
+        logs = self._run(
+            "query_integration_logs", partner_code=partner, days=7, only_problems=True, end_date=_next_day(target)
+        )
         bursts = [r for r in self._rows(sql19) if r["flag"] == "BURST"]
         findings = []
         if bursts:
@@ -827,7 +836,9 @@ class OfflineInvestigator:
         dq = self._run(
             "run_data_quality_check", partner_code=ents.get("partner_code"), facility_code=ents.get("facility_code")
         )
-        logs = self._run("query_integration_logs", partner_code=ents.get("partner_code"), days=3)
+        logs = self._run(
+            "query_integration_logs", partner_code=ents.get("partner_code"), days=3, end_date=_next_day(target)
+        )
         findings = []
         if self._ok(dq):
             for v in dq.output.data["violations"][:5]:

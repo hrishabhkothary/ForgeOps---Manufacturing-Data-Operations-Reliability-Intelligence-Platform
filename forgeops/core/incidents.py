@@ -398,7 +398,9 @@ def transition(
     actor.require(Permission.INCIDENTS_WRITE)
     ticket = get_ticket(session, ticket_number, actor, for_update=True)
     current = TicketStatus(ticket.status)
-    if not can_transition(current, to_status):
+    # Raising the level of an already escalated ticket (1 -> 2 -> 3) keeps the status ESCALATED.
+    re_escalation = current == TicketStatus.ESCALATED and to_status == TicketStatus.ESCALATED
+    if not re_escalation and not can_transition(current, to_status):
         allowed = ", ".join(sorted(s.value for s in ALLOWED_TRANSITIONS[current])) or "none (terminal)"
         raise InvalidTransitionError(
             f"Cannot move {ticket.ticket_number} from {current.value} to {to_status.value}. Allowed: {allowed}"
@@ -454,16 +456,17 @@ def transition(
     ticket.status = to_status
     ticket.updated_at = now
     _mark_first_response(ticket, actor)
-    _activity(
-        session,
-        ticket,
-        actor,
-        ActivityType.STATUS_CHANGE,
-        from_value=current.value,
-        to_value=to_status.value,
-        note=note,
-        is_internal=False,
-    )
+    if not re_escalation:  # a re-escalation is recorded by its ESCALATION activity only
+        _activity(
+            session,
+            ticket,
+            actor,
+            ActivityType.STATUS_CHANGE,
+            from_value=current.value,
+            to_value=to_status.value,
+            note=note,
+            is_internal=False,
+        )
     if to_status == TicketStatus.RESOLVED:
         _activity(
             session,

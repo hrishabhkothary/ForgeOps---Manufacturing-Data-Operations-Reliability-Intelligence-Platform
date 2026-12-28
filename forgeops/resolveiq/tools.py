@@ -86,7 +86,12 @@ class RunbookIn(_In):
 class IntegrationLogsIn(_In):
     partner_code: str | None = Field(None, max_length=8)
     facility_code: str | None = Field(None, max_length=10)
-    days: int = Field(3, ge=1, le=31, description="Window ending at the data reference date")
+    days: int = Field(3, ge=1, le=31, description="Number of days in the window")
+    end_date: date | None = Field(
+        None,
+        description="Last day of the window (YYYY-MM-DD), e.g. the day after the production date being investigated "
+        "(partner files usually arrive the next morning). Default: the current data date.",
+    )
     only_problems: bool = Field(True, description="Only runs with rejected records / failed requests")
 
 
@@ -271,12 +276,11 @@ def search_runbooks(ctx: ToolContext, a: RunbookIn) -> ToolOutput:
 
 
 def query_integration_logs(ctx: ToolContext, a: IntegrationLogsIn) -> ToolOutput:
-    # Window ends at the later of "now" and noon after the data reference date (seeded data is historical).
-    end = max(
-        utcnow(),
-        datetime.combine(ctx.ref_date() + timedelta(days=1), datetime.min.time(), tzinfo=UTC) + timedelta(hours=12),
-    )
-    start = end - timedelta(days=a.days + 1)
+    # The window is anchored on the data being investigated, not on the wall clock: an investigation of
+    # last week's data must still see last week's runs. Default last day = the current data date.
+    last_day = a.end_date or (ctx.ref_date() + timedelta(days=1))
+    end = datetime.combine(last_day + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
+    start = end - timedelta(days=a.days)
     params: dict[str, Any] = {"start": start, "end": end}
     pf = ""
     if a.partner_code:

@@ -167,8 +167,15 @@ def propose_from_drift(
     ignored = [u for u in unexpected if u != companion]
     if ignored:
         notes.append(f"New field(s) not mapped (ignored): {', '.join(ignored)}")
-    major = int(float(active.version)) + 1
-    version = new_version or f"{major}.0"
+    # Next major version above every version ever registered (rejected proposals keep their number).
+    taken = session.scalars(
+        select(IntegrationSchema.version).where(
+            IntegrationSchema.partner_id == _partner(session, partner_code).id,
+            IntegrationSchema.record_type == record_type,
+        )
+    ).all()
+    majors = [int(v.split(".")[0]) for v in [active.version, *taken] if v.split(".")[0].isdigit()]
+    version = new_version or f"{max(majors) + 1}.0"
     return create_version(
         session,
         actor,
