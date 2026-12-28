@@ -16,9 +16,9 @@ from urllib.parse import quote
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
-PLACEHOLDER = "<generated>"
+from forgeops.paths import DEFAULT_ENV_FILE, PLACEHOLDER, PROJECT_ROOT
+
+__all__ = ["DEFAULT_ENV_FILE", "PLACEHOLDER", "PROJECT_ROOT", "Settings", "get_settings"]
 
 
 def _env_file() -> Path:

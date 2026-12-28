@@ -1018,6 +1018,7 @@ erDiagram
         int id PK
         int ticket_id FK,UK
         varchar status
+        int author_user_id FK
     }
     sla_policies {
         smallint id PK
@@ -1064,6 +1065,7 @@ erDiagram
     support_tickets ||--o{ ticket_activities : "ticket_id"
     support_tickets ||--o{ ticket_evidence : "ticket_id"
     support_tickets ||--o| rca_reports : "ticket_id"
+    users |o--o{ rca_reports : "author_user_id"
     users |o--o{ support_tickets : "assignee_user_id"
     users |o--o{ support_tickets : "reporter_user_id"
     users |o--o{ ticket_activities : "actor_user_id"
@@ -1115,6 +1117,7 @@ Model: `forgeops.db.models.support.RcaReport`
 | `resolution` | TEXT | no | `''` |  |
 | `preventive_actions` | JSONB | no | `'[]'::jsonb` |  |
 | `author_name` | VARCHAR(120) | no |  |  |
+| `author_user_id` | INTEGER | yes |  | FK -> `users.id` (SET NULL) |
 | `reviewer_name` | VARCHAR(120) | yes |  |  |
 | `authored_by` | VARCHAR(40) - one of: HUMAN, RESOLVEIQ_DRAFT | no |  |  |
 | `version` | INTEGER | no | `1` |  |

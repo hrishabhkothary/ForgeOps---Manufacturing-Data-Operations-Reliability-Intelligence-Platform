@@ -12,7 +12,7 @@ import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from forgeops.config import DEFAULT_ENV_FILE, PLACEHOLDER, PROJECT_ROOT
+from forgeops.paths import DEFAULT_ENV_FILE, PLACEHOLDER, PROJECT_ROOT  # stdlib-only: usable before installation
 
 TEMPLATE = PROJECT_ROOT / ".env.example"
 

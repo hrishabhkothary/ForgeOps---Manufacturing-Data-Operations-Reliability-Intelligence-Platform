@@ -314,9 +314,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    from forgeops.logging_config import configure_logging
+    if args.command != "init-env":  # init-env must work with a plain Python, before dependencies are installed
+        from forgeops.logging_config import configure_logging
 
-    configure_logging()
+        configure_logging()
     handler = _COMMANDS[args.command][0]
     try:
         return handler(args)

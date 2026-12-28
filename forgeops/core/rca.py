@@ -16,7 +16,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from forgeops.audit.service import record_audit
-from forgeops.common.errors import InvalidTransitionError, NotFoundError, ValidationFailedError
+from forgeops.common.errors import (
+    InvalidTransitionError,
+    NotFoundError,
+    PermissionDeniedError,
+    ValidationFailedError,
+)
 from forgeops.common.timeutils import utcnow
 from forgeops.core.incidents import _activity, get_ticket
 from forgeops.db.enums import (
@@ -158,6 +163,7 @@ def save_rca(
             ticket_id=ticket.id,
             status=RcaStatus.DRAFT,
             author_name=actor.full_name,
+            author_user_id=actor.user_id,
             authored_by=authored_by,
             created_at=now,
             updated_at=now,
@@ -217,6 +223,17 @@ def change_rca_status(
         raise InvalidTransitionError(f"RCA cannot move from {current.value} to {target.value}")
     if target == RcaStatus.APPROVED:
         actor.require(Permission.RCA_APPROVE)
+        # Separation of duties: whoever created the RCA cannot approve it (name check for pre-0002 RCAs).
+        is_author = (
+            rca.author_user_id == actor.user_id
+            if rca.author_user_id is not None
+            else rca.author_name == actor.full_name
+        )
+        if is_author:
+            raise PermissionDeniedError(
+                "Separation of duties: the author of an RCA cannot approve it - another administrator must review it",
+                details={"required": "a reviewer other than the author"},
+            )
         problems = approval_problems(to_document(rca))
         if problems:
             raise ValidationFailedError("RCA is not ready for approval", details={"problems": problems})

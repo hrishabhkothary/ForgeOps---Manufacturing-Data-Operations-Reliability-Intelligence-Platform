@@ -177,6 +177,16 @@ def test_rca_review_and_approval_with_separation_of_duties(api):
     assert "Root cause" in report.text and "Preventive actions" in report.text
 
 
+def test_rca_author_cannot_approve_their_own_rca(api):
+    """Separation of duties: even an administrator may not approve an RCA they created."""
+    number = _create(api)["ticket_number"]
+    assert api.put(f"/api/v1/incidents/{number}/rca", user="admin", json=RCA).status_code == 200
+    api.post(f"/api/v1/incidents/{number}/rca/status", user="admin", json={"status": "IN_REVIEW"})
+    response = api.post(f"/api/v1/incidents/{number}/rca/status", user="admin", json={"status": "APPROVED"})
+    assert response.status_code == 403
+    assert "Separation of duties" in response.json()["error"]["message"]
+
+
 def test_rca_cannot_be_approved_with_gaps(api):
     number = _create(api)["ticket_number"]
     api.put(f"/api/v1/incidents/{number}/rca", json={"incident_summary": "Too short"})

@@ -210,6 +210,8 @@ class RcaReport(TimestampMixin, Base):
     resolution: Mapped[str] = mapped_column(Text, server_default=text("''"))
     preventive_actions: Mapped[list[Any]] = mapped_column(server_default=text("'[]'::jsonb"))
     author_name: Mapped[str] = mapped_column(String(120))
+    # The user who created the RCA: separation of duties - the author can never approve it (migration 0002).
+    author_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reviewer_name: Mapped[str | None] = mapped_column(String(120))
     authored_by: Mapped[AuthoredBy] = mapped_column(enum_column(AuthoredBy, "rca_authored_by"))
     version: Mapped[int] = mapped_column(Integer, server_default=text("1"))
