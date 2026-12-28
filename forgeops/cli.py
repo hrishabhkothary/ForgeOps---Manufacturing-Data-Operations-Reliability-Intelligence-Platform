@@ -189,6 +189,83 @@ def cmd_partner_credentials(args: argparse.Namespace) -> int:
     return 0
 
 
+@command("traffic", "Generate one round of simulated live partner traffic (REST pull, stream, signed webhook)")
+def cmd_traffic(_: argparse.Namespace) -> int:
+    from forgeops.ops import simulate_partner_traffic
+
+    _print(simulate_partner_traffic())
+    return 0
+
+
+def _add_verify_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--no-services", action="store_true", help="Skip the API/Streamlit checks (app not running)")
+    p.add_argument("--no-ui", action="store_true", help="Skip the Streamlit check")
+    p.add_argument("--no-mcp", action="store_true", help="Skip starting the MCP server over stdio")
+    p.add_argument("--json", action="store_true", help="Print the results as JSON")
+
+
+@command("verify", "Verify the installation: Python, dependencies, config, database, API, UI and MCP", _add_verify_args)
+def cmd_verify(args: argparse.Namespace) -> int:
+    from forgeops.ops import checks_as_dicts, run_verification
+
+    checks = run_verification(services=not args.no_services, ui=not args.no_ui, mcp=not args.no_mcp)
+    if args.json:
+        _print(checks_as_dicts(checks))
+    else:
+        area = None
+        for c in checks:
+            if c.area != area:
+                area = c.area
+                print(f"\n{area}")
+            print(f"  [{c.status:<4}] {c.name}: {c.detail}")
+    failed = sum(c.status == "FAIL" for c in checks)
+    warned = sum(c.status == "WARN" for c in checks)
+    print(f"\n{len(checks)} checks: {len(checks) - failed - warned} OK, {warned} warnings, {failed} failures")
+    return 1 if failed else 0
+
+
+def _add_serve_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--host", default=None, help="Bind address (default: FORGEOPS_API_HOST)")
+    p.add_argument("--port", type=int, default=None, help="Port (default: FORGEOPS_API_PORT)")
+    p.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development)")
+
+
+@command("serve-api", "Run the FastAPI backend in this terminal (Ctrl+C stops it)", _add_serve_args)
+def cmd_serve_api(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from forgeops.config import get_settings
+
+    settings = get_settings()
+    uvicorn.run(
+        "forgeops.api.app:app",
+        host=args.host or settings.api_host,
+        port=args.port or settings.api_port,
+        reload=args.reload,
+        access_log=False,  # the request middleware writes structured access logs with request ids
+        log_config=None,  # keep the ForgeOps logging configuration (secrets masked)
+    )
+    return 0
+
+
+def _add_ui_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--port", type=int, default=None, help="Port (default: FORGEOPS_UI_PORT)")
+
+
+@command("serve-ui", "Run the Streamlit frontend in this terminal (Ctrl+C stops it)", _add_ui_args)
+def cmd_serve_ui(args: argparse.Namespace) -> int:
+    import os
+
+    from streamlit.web import cli as streamlit_cli
+
+    from forgeops.config import PROJECT_ROOT, get_settings
+
+    os.chdir(PROJECT_ROOT)  # Streamlit reads .streamlit/config.toml from the working directory
+    port = args.port or get_settings().ui_port
+    sys.argv = ["streamlit", "run", str(PROJECT_ROOT / "forgeops" / "ui" / "app.py"), "--server.port", str(port)]
+    return streamlit_cli.main()
+
+
 def _add_docs_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("target", choices=["sql-handbook", "database", "api", "all"])
 

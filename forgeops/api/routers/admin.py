@@ -32,7 +32,7 @@ def _partner_id(session: Session, code: str | None) -> int | None:
     return pid
 
 
-@router.get("/users")
+@router.get("/users", summary="List users")
 def users(
     _: Principal = Depends(require(Permission.USERS_MANAGE)), session: Session = Depends(get_db)
 ) -> list[dict[str, Any]]:
@@ -40,7 +40,7 @@ def users(
     return [ser.user(u, codes, reveal_email=True) for u in session.scalars(select(User).order_by(User.username))]
 
 
-@router.post("/users", status_code=201)
+@router.post("/users", status_code=201, summary="Create a user")
 def create_user(
     body: UserCreate,
     principal: Principal = Depends(require(Permission.USERS_MANAGE)),
@@ -60,7 +60,7 @@ def create_user(
     return ser.user(user, ser.partner_codes(session), reveal_email=True)
 
 
-@router.patch("/users/{username}")
+@router.patch("/users/{username}", summary="Update a user (role, active flag, password reset, unlock)")
 def update_user(
     username: str,
     body: UserUpdate,
@@ -84,7 +84,7 @@ def update_user(
     return ser.user(user, ser.partner_codes(session), reveal_email=True)
 
 
-@router.get("/roles")
+@router.get("/roles", summary="List roles and their permissions")
 def roles(_: Principal = Depends(require(Permission.USERS_MANAGE))) -> list[dict[str, Any]]:
     return [
         {"role": r.value, "description": ROLE_DESCRIPTIONS[r], "permissions": sorted(p.value for p in perms)}
@@ -92,7 +92,7 @@ def roles(_: Principal = Depends(require(Permission.USERS_MANAGE))) -> list[dict
     ]
 
 
-@router.put("/sla-policies/{severity}")
+@router.put("/sla-policies/{severity}", summary="Update the SLA targets of one severity")
 def update_sla(
     severity: Severity,
     body: SlaPolicyUpdate,

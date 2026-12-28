@@ -28,8 +28,7 @@ coverage.xml
 # --- Runtime artefacts ---
 logs/
 .run/
-data/inbound/**/processed/
-data/inbound/**/failed/
+data/inbound/*/
 data/exports/
 *.log
 

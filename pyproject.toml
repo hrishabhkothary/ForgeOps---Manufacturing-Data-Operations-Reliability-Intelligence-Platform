@@ -8,7 +8,6 @@ version = "1.0.0"
 description = "ForgeOps - Enterprise Manufacturing Data Operations & Reliability Intelligence Platform"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-license = { text = "Proprietary - portfolio/demonstration project" }
 # Compatible ranges. The exact, tested versions are pinned in requirements.txt.
 dependencies = [
     "fastapi>=0.169,<0.170",

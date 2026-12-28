@@ -174,7 +174,7 @@ def get_ticket(
     return _detail(session, principal, ticket_number)
 
 
-@router.patch("/{ticket_number}")
+@router.patch("/{ticket_number}", summary="Update ticket fields")
 def update_ticket(
     ticket_number: str, body: TicketUpdate, principal: Principal = Depends(WRITE), session: Session = Depends(get_db)
 ) -> dict[str, Any]:
@@ -183,7 +183,7 @@ def update_ticket(
     return _detail(session, principal, ticket_number)
 
 
-@router.post("/{ticket_number}/transition")
+@router.post("/{ticket_number}/transition", summary="Change the ticket status (validated state machine)")
 def transition(
     ticket_number: str,
     body: TransitionRequest,
@@ -203,7 +203,7 @@ def transition(
     return _detail(session, principal, ticket_number)
 
 
-@router.post("/{ticket_number}/assign")
+@router.post("/{ticket_number}/assign", summary="Assign the ticket to an analyst")
 def assign(
     ticket_number: str, body: AssignRequest, principal: Principal = Depends(WRITE), session: Session = Depends(get_db)
 ) -> dict[str, Any]:
@@ -212,7 +212,7 @@ def assign(
     return _detail(session, principal, ticket_number)
 
 
-@router.post("/{ticket_number}/notes")
+@router.post("/{ticket_number}/notes", summary="Add a note to the ticket history")
 def add_note(
     ticket_number: str, body: NoteRequest, principal: Principal = Depends(WRITE), session: Session = Depends(get_db)
 ) -> dict[str, Any]:
@@ -221,7 +221,7 @@ def add_note(
     return _detail(session, principal, ticket_number)
 
 
-@router.post("/{ticket_number}/evidence")
+@router.post("/{ticket_number}/evidence", summary="Attach evidence to the ticket")
 def add_evidence(
     ticket_number: str, body: EvidenceRequest, principal: Principal = Depends(WRITE), session: Session = Depends(get_db)
 ) -> dict[str, Any]:
@@ -238,7 +238,7 @@ def add_evidence(
     return _detail(session, principal, ticket_number)
 
 
-@router.post("/{ticket_number}/escalate")
+@router.post("/{ticket_number}/escalate", summary="Escalate the ticket (reason required, maximum level 3)")
 def escalate(
     ticket_number: str, body: EscalateRequest, principal: Principal = Depends(WRITE), session: Session = Depends(get_db)
 ) -> dict[str, Any]:

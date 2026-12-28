@@ -24,6 +24,8 @@ from forgeops.db.enums import AuditOutcome, AuditSource, Role
 
 
 class User(TimestampMixin, Base):
+    """Application user with exactly one role; partner viewers are bound to a single partner."""
+
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("role <> 'PARTNER_VIEWER' OR partner_id IS NOT NULL", name="partner_viewer_has_partner"),

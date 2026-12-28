@@ -16,29 +16,29 @@ router = APIRouter(prefix="/api/v1/manufacturing", tags=["Manufacturing data"])
 READ = require(Permission.MANUFACTURING_READ)
 
 
-@router.get("/partners")
+@router.get("/partners", summary="List manufacturing partners")
 def partners(principal: Principal = Depends(READ), session: Session = Depends(get_ro_db)) -> list[dict[str, Any]]:
     return mf.partners(session, principal)
 
 
-@router.get("/facilities")
+@router.get("/facilities", summary="List facilities")
 def facilities(principal: Principal = Depends(READ), session: Session = Depends(get_ro_db)) -> list[dict[str, Any]]:
     return mf.facilities(session, principal)
 
 
-@router.get("/lines")
+@router.get("/lines", summary="List production lines")
 def lines(
     facility_code: str | None = None, principal: Principal = Depends(READ), session: Session = Depends(get_ro_db)
 ) -> list[dict[str, Any]]:
     return mf.lines(session, principal, facility_code)
 
 
-@router.get("/products")
+@router.get("/products", summary="List product models")
 def products(_: Principal = Depends(READ), session: Session = Depends(get_ro_db)) -> list[dict[str, Any]]:
     return mf.products(session)
 
 
-@router.get("/work-orders")
+@router.get("/work-orders", summary="List work orders")
 def work_orders(
     facility_code: str | None = None,
     status: str | None = None,
@@ -49,7 +49,7 @@ def work_orders(
     return mf.work_orders(session, principal, facility_code=facility_code, status=status, limit=limit)
 
 
-@router.get("/batches")
+@router.get("/batches", summary="List production batches")
 def batches(
     facility_code: str | None = None,
     line_code: str | None = None,
@@ -72,7 +72,7 @@ def batches(
     )
 
 
-@router.get("/batches/{batch_number}")
+@router.get("/batches/{batch_number}", summary="Batch detail: devices, event completeness and duplicate events")
 def batch_detail(
     batch_number: str, principal: Principal = Depends(READ), session: Session = Depends(get_ro_db)
 ) -> dict[str, Any]:
@@ -86,7 +86,7 @@ def device(
     return mf.device_trace(session, principal, serial_number)
 
 
-@router.get("/events")
+@router.get("/events", summary="List production events")
 def events(
     facility_code: str | None = None,
     line_code: str | None = None,
@@ -113,7 +113,7 @@ def events(
     )
 
 
-@router.get("/shipments")
+@router.get("/shipments", summary="List shipments")
 def shipments(
     facility_code: str | None = None,
     limit: int = Query(200, le=1000),

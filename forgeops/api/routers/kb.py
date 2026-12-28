@@ -32,7 +32,7 @@ def articles(
     return {"items": items, "categories": service.categories(session)}
 
 
-@router.get("/articles/{slug}")
+@router.get("/articles/{slug}", summary="Get one knowledge-base article")
 def article(slug: str, _: Principal = Depends(READ), session: Session = Depends(get_db)) -> dict[str, Any]:
     a = service.get_article(session, slug)
     return {

@@ -63,4 +63,5 @@ def require(permission: Permission) -> Callable[..., Principal]:
             )
         return principal
 
+    dependency.required_permission = permission  # type: ignore[attr-defined]  # read by forgeops.docsgen
     return dependency

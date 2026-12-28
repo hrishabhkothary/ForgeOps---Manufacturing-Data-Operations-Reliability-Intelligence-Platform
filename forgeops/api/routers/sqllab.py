@@ -133,7 +133,7 @@ def runs(
     ]
 
 
-@router.get("/runs/{run_uid}")
+@router.get("/runs/{run_uid}", summary="Get one logged query run")
 def run(run_uid: str, _: Principal = Depends(CATALOG_PERM), session: Session = Depends(get_db)) -> dict[str, Any]:
     r = session.scalar(select(SqlQueryRun).where(SqlQueryRun.run_uid == run_uid))
     if r is None:

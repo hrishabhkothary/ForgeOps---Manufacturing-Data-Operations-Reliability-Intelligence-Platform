@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/v1/reconciliation", tags=["Reconciliation"])
 READ = require(Permission.RECONCILIATION_READ)
 
 
-@router.get("/types")
+@router.get("/types", summary="List reconciliation types and what each compares")
 def types(_: Principal = Depends(READ)) -> list[dict[str, str]]:
     return [{"recon_type": t.value, "description": reconciliation.RECON_DESCRIPTIONS[t]} for t in ReconType]
 
@@ -50,7 +50,7 @@ def run(
     return get_run(result.run_uid, principal, session)
 
 
-@router.get("/runs")
+@router.get("/runs", summary="List reconciliation runs")
 def runs(
     recon_type: ReconType | None = None,
     limit: int = Query(50, le=500),
@@ -66,7 +66,7 @@ def runs(
     return [ser.recon_run(r, names["partners"], names["facilities"]) for r in session.scalars(stmt)]
 
 
-@router.get("/runs/{run_uid}")
+@router.get("/runs/{run_uid}", summary="Get a reconciliation run with its exceptions")
 def get_run(run_uid: str, principal: Principal = Depends(READ), session: Session = Depends(get_db)) -> dict[str, Any]:
     run_row = session.scalar(select(ReconciliationRun).where(ReconciliationRun.run_uid == run_uid))
     if run_row is None or (principal.partner_scope is not None and run_row.partner_id != principal.partner_scope):

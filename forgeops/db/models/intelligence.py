@@ -34,6 +34,8 @@ from forgeops.db.enums import (
 
 
 class KnowledgeArticle(Base):
+    """Knowledge-base runbook or SOP loaded from knowledge_base/*.md; ``search_vector`` powers full-text search."""
+
     __tablename__ = "kb_articles"
     __table_args__ = (Index("ix_kb_articles_search", "search_vector", postgresql_using="gin"),)
 
@@ -59,6 +61,8 @@ class KnowledgeArticle(Base):
 
 
 class SqlQueryRun(Base):
+    """Execution log of every SQL Investigation Lab query - catalog or ad-hoc, including rejected attempts."""
+
     __tablename__ = "sql_query_runs"
     __table_args__ = (Index("ix_sql_query_runs_executed_at", "executed_at"),)
 
@@ -81,6 +85,8 @@ class SqlQueryRun(Base):
 
 
 class Investigation(Base):
+    """One ResolveIQ investigation: question, engine used (offline, live or fallback), report and warnings."""
+
     __tablename__ = "resolveiq_investigations"
     __table_args__ = (Index("ix_resolveiq_investigations_started", "started_at"),)
 
@@ -101,6 +107,8 @@ class Investigation(Base):
 
 
 class InvestigationToolCall(Base):
+    """Every tool call made during an investigation: arguments, summarised output, evidence reference."""
+
     __tablename__ = "resolveiq_tool_calls"
     __table_args__ = (UniqueConstraint("investigation_id", "sequence"),)
 
@@ -118,6 +126,8 @@ class InvestigationToolCall(Base):
 
 
 class SeedMetadata(Base):
+    """Marks the database as seeded (profile, seed, anchor date, counts) so demo data is never loaded twice."""
+
     __tablename__ = "seed_metadata"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

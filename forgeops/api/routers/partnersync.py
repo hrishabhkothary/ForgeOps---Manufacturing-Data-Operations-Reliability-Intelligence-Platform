@@ -60,7 +60,10 @@ def integrations(
     return monitoring.integration_health(session, window_hours=window_hours, partner_id=_scope_partner(principal))
 
 
-@router.get("/integrations/{integration_code}/timeseries")
+@router.get(
+    "/integrations/{integration_code}/timeseries",
+    summary="Request volume, errors and latency over time for one integration",
+)
 def timeseries(
     integration_code: str,
     hours: int = Query(72, ge=1, le=24 * 31),
@@ -137,7 +140,7 @@ def run_detail(run_uid: str, principal: Principal = Depends(READ), session: Sess
     }
 
 
-@router.get("/schema-drift")
+@router.get("/schema-drift", summary="List schema drift observations")
 def schema_drift(
     status: str | None = None,
     limit: int = Query(100, le=500),
@@ -161,7 +164,7 @@ def schema_drift(
 
 
 # ----------------------------------------------------------------------------- schema registry
-@router.get("/schemas")
+@router.get("/schemas", summary="List schema versions in the registry")
 def schemas(
     partner_code: str | None = None, principal: Principal = Depends(READ), session: Session = Depends(get_db)
 ) -> list[dict[str, Any]]:
@@ -222,7 +225,7 @@ def approve_schema(
     return {"id": schema.id, "status": schema.status.value, "version": schema.version}
 
 
-@router.post("/schemas/{schema_id}/reject")
+@router.post("/schemas/{schema_id}/reject", summary="Reject a proposed schema version")
 def reject_schema(
     schema_id: int,
     body: SchemaDecision,
@@ -381,7 +384,7 @@ def batch_run(principal: Principal = Depends(INGEST)) -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------- dead-letter queue
-@router.get("/dlq")
+@router.get("/dlq", summary="List dead-letter entries")
 def list_dlq(
     status: list[DlqStatus] | None = Query(None),
     partner_code: str | None = None,
@@ -419,7 +422,7 @@ def list_dlq(
     }
 
 
-@router.get("/dlq/{dlq_uid}")
+@router.get("/dlq/{dlq_uid}", summary="Get one dead-letter entry with its raw payload")
 def get_dlq(dlq_uid: str, principal: Principal = Depends(READ), session: Session = Depends(get_db)):
     e = dlq.get_dlq(session, principal, dlq_uid)
     runs_map = {e.run_id: session.get(IngestionRun, e.run_id).run_uid} if e.run_id else {}
@@ -435,7 +438,7 @@ def reprocess(
     return result.as_dict()
 
 
-@router.post("/dlq/{dlq_uid}/discard")
+@router.post("/dlq/{dlq_uid}/discard", summary="Discard a dead-letter entry (reason required; the entry is kept)")
 def discard(
     dlq_uid: str, body: DiscardRequest, principal: Principal = Depends(REPROCESS), session: Session = Depends(get_db)
 ) -> dict[str, Any]:

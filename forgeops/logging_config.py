@@ -76,6 +76,15 @@ def configure_logging(level: str | None = None, fmt: str | None = None, stream=N
     root.addHandler(handler)
     root.setLevel(level)
     # Quieten chatty libraries.
-    for noisy in ("httpx", "httpcore", "httpx2", "httpcore2", "watchdog", "urllib3", "anthropic._base_client"):
+    for noisy in (
+        "httpx",
+        "httpcore",
+        "httpx2",
+        "httpcore2",
+        "watchdog",
+        "urllib3",
+        "anthropic._base_client",
+        "alembic.runtime.plugins",  # one line per autogenerate plugin on every import
+    ):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     _CONFIGURED = True

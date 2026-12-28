@@ -46,6 +46,8 @@ from forgeops.db.enums import (
 
 
 class PartnerIntegration(TimestampMixin, Base):
+    """A partner data feed: method, endpoint, expected frequency, latency SLA and retry policy."""
+
     __tablename__ = "partner_integrations"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -96,6 +98,8 @@ class IntegrationSchema(CreatedAtMixin, Base):
 
 
 class IngestionRun(Base):
+    """One ingestion execution (file, webhook delivery, REST poll or stream batch) with record counts and status."""
+
     __tablename__ = "ingestion_runs"
     __table_args__ = (
         Index("ix_ingestion_runs_partner_started", "partner_id", "started_at"),
@@ -154,6 +158,8 @@ class IngestionRecord(Base):
 
 
 class ApiRequestLog(Base):
+    """One partner API exchange (inbound webhook/upload/API call or outbound REST poll): status, latency, error."""
+
     __tablename__ = "api_request_logs"
     __table_args__ = (Index("ix_api_request_logs_integration_ts", "integration_id", "requested_at"),)
 
@@ -174,6 +180,8 @@ class ApiRequestLog(Base):
 
 
 class DeadLetterEvent(Base):
+    """Dead-letter queue: records or fetches that failed, with raw payload, error, retry schedule and outcome."""
+
     __tablename__ = "dead_letter_events"
     __table_args__ = (Index("ix_dead_letter_events_status_partner", "status", "partner_id"),)
 
@@ -203,6 +211,8 @@ class DeadLetterEvent(Base):
 
 
 class SchemaDriftEvent(Base):
+    """Observed difference between partner payloads and the active schema (missing, unexpected, renamed fields)."""
+
     __tablename__ = "schema_drift_events"
     __table_args__ = (Index("ix_schema_drift_events_partner_detected", "partner_id", "detected_at"),)
 
@@ -272,6 +282,8 @@ class PartnerSerialManifest(Base):
 
 
 class ReconciliationRun(Base):
+    """One reconciliation execution: type, scope, period, outcome counts and reconciliation percentage."""
+
     __tablename__ = "reconciliation_runs"
     __table_args__ = (Index("ix_reconciliation_runs_type_executed", "recon_type", "executed_at"),)
 

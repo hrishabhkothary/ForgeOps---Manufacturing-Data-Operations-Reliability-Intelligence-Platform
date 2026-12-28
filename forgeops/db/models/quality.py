@@ -13,6 +13,8 @@ from forgeops.db.enums import DqRunStatus, DqSeverity, FindingStatus
 
 
 class DataQualityRule(Base):
+    """Catalogue of data-quality rules (DQ-001 ... DQ-013): dimension, severity, auto-incident flag, enabled flag."""
+
     __tablename__ = "dq_rules"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -29,6 +31,8 @@ class DataQualityRule(Base):
 
 
 class DataQualityRun(Base):
+    """One execution of the data-quality engine with per-rule results."""
+
     __tablename__ = "dq_runs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -45,6 +49,8 @@ class DataQualityRun(Base):
 
 
 class DataQualityFinding(Base):
+    """A data-quality problem found by a rule, de-duplicated by fingerprint, with triage status and verification."""
+
     __tablename__ = "dq_findings"
     __table_args__ = (
         # Same rule + same fingerprint = same finding: re-detection updates it instead of duplicating.

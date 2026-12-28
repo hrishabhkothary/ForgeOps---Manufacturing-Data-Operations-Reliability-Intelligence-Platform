@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api/v1/data-quality", tags=["Data quality"])
 READ = require(Permission.DQ_READ)
 
 
-@router.get("/rules")
+@router.get("/rules", summary="List data-quality rules")
 def rules(_: Principal = Depends(READ), session: Session = Depends(get_db)) -> list[dict[str, Any]]:
     engine.sync_rule_catalog(session)
     session.commit()
@@ -96,7 +96,7 @@ def run(
     return result
 
 
-@router.get("/runs")
+@router.get("/runs", summary="List data-quality runs")
 def runs(limit: int = Query(30, le=200), _: Principal = Depends(READ), session: Session = Depends(get_db)):
     return [
         {
@@ -115,7 +115,7 @@ def runs(limit: int = Query(30, le=200), _: Principal = Depends(READ), session: 
     ]
 
 
-@router.get("/findings")
+@router.get("/findings", summary="List data-quality findings")
 def findings(
     status: list[FindingStatus] | None = Query(None),
     severity: list[DqSeverity] | None = Query(None),
@@ -163,7 +163,7 @@ def findings(
     return {"total": total, "items": [ser.finding(f, r, names, tickets) for f, r in rows]}
 
 
-@router.get("/findings/{finding_number}")
+@router.get("/findings/{finding_number}", summary="Get one data-quality finding")
 def finding(
     finding_number: str, principal: Principal = Depends(READ), session: Session = Depends(get_db)
 ) -> dict[str, Any]:

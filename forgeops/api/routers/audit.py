@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1/audit", tags=["Audit"])
 READ = require(Permission.AUDIT_READ)
 
 
-@router.get("/logs")
+@router.get("/logs", summary="Search the audit trail")
 def logs(
     actor: str | None = None,
     action: str | None = None,

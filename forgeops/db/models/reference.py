@@ -22,6 +22,8 @@ from forgeops.db.enums import (
 
 
 class Region(Base):
+    """Geographic region that groups facilities."""
+
     __tablename__ = "regions"
 
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
@@ -30,6 +32,8 @@ class Region(Base):
 
 
 class ManufacturingPartner(TimestampMixin, Base):
+    """A fictional contract manufacturer (EMS partner) building devices for the fictional brand owner."""
+
     __tablename__ = "manufacturing_partners"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -49,6 +53,8 @@ class ManufacturingPartner(TimestampMixin, Base):
 
 
 class Facility(TimestampMixin, Base):
+    """A partner manufacturing site (fictional) with its local timezone and region."""
+
     __tablename__ = "facilities"
     __table_args__ = (CheckConstraint("daily_capacity_units > 0", name="capacity_positive"),)
 
@@ -69,6 +75,8 @@ class Facility(TimestampMixin, Base):
 
 
 class ProductionLine(TimestampMixin, Base):
+    """An assembly line within a facility; production events are recorded at its stations."""
+
     __tablename__ = "production_lines"
     __table_args__ = (CheckConstraint("design_capacity_per_hour > 0", name="line_capacity_positive"),)
 
@@ -84,6 +92,8 @@ class ProductionLine(TimestampMixin, Base):
 
 
 class ProductModel(Base):
+    """A fictional product model and its serial-number prefix."""
+
     __tablename__ = "product_models"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -95,6 +105,8 @@ class ProductModel(Base):
 
 
 class FirmwareRelease(Base):
+    """Firmware version per product model and its approval status (DQ-012 checks flashed firmware)."""
+
     __tablename__ = "firmware_releases"
     __table_args__ = (UniqueConstraint("product_model_id", "version"),)
 

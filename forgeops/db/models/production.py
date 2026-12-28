@@ -37,6 +37,8 @@ from forgeops.db.enums import (
 
 
 class WorkOrder(TimestampMixin, Base):
+    """Planned production order for a product at a facility (planned vs completed quantity)."""
+
     __tablename__ = "work_orders"
     __table_args__ = (
         CheckConstraint("planned_quantity > 0", name="wo_planned_qty_positive"),
@@ -60,6 +62,8 @@ class WorkOrder(TimestampMixin, Base):
 
 
 class ProductionBatch(CreatedAtMixin, Base):
+    """A batch of devices built on one line for one work order (one production day and shift)."""
+
     __tablename__ = "production_batches"
     __table_args__ = (
         CheckConstraint("planned_quantity > 0", name="batch_planned_qty_positive"),
@@ -137,6 +141,8 @@ class ProductionEvent(Base):
 
 
 class ComponentLot(Base):
+    """A supplier lot of a component or sub-assembly; genealogy links it to the lots it was built from."""
+
     __tablename__ = "component_lots"
     __table_args__ = (CheckConstraint("quantity_received > 0", name="lot_qty_positive"),)
 
@@ -209,6 +215,8 @@ class SerialAllocation(Base):
 
 
 class Shipment(CreatedAtMixin, Base):
+    """Advance shipping notice (ASN) from a partner facility to a distribution centre."""
+
     __tablename__ = "shipments"
     __table_args__ = (Index("ix_shipments_facility_dispatched", "facility_id", "dispatched_at"),)
 
@@ -225,6 +233,8 @@ class Shipment(CreatedAtMixin, Base):
 
 
 class ShipmentLine(Base):
+    """Quantity of one batch dispatched on a shipment."""
+
     __tablename__ = "shipment_lines"
     __table_args__ = (
         CheckConstraint("quantity_shipped > 0", name="shipped_qty_positive"),

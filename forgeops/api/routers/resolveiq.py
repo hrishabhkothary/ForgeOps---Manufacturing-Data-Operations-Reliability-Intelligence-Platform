@@ -54,7 +54,7 @@ def tools(_: Principal = Depends(USE)) -> list[dict[str, Any]]:
     ]
 
 
-@router.get("/sample-questions")
+@router.get("/sample-questions", summary="Sample investigation questions")
 def sample_questions(_: Principal = Depends(USE)) -> list[str]:
     return SAMPLE_QUESTIONS
 
@@ -66,14 +66,14 @@ def investigate(
     return agent.investigate(session, principal, body.question, ticket_number=body.ticket_number, mode=body.mode)
 
 
-@router.get("/investigations")
+@router.get("/investigations", summary="List recent investigations")
 def investigations(
     limit: int = Query(30, le=200), principal: Principal = Depends(USE), session: Session = Depends(get_db)
 ) -> list[dict[str, Any]]:
     return agent.list_investigations(session, principal, limit)
 
 
-@router.get("/investigations/{uid}")
+@router.get("/investigations/{uid}", summary="Get an investigation with its tool calls and report")
 def investigation(uid: str, principal: Principal = Depends(USE), session: Session = Depends(get_db)):
     return agent.get_investigation(session, principal, uid)
 
