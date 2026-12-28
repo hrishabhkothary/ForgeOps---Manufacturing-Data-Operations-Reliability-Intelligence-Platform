@@ -8,6 +8,9 @@ exists*, so they cannot drift from the implementation:
 - ``docs/reference/api_endpoint_reference.md`` - every endpoint with method, permission and payload schema
   (from the FastAPI application and its OpenAPI document).
 - ``docs/reference/sql_catalog_reference.md`` - every SQL investigation with its metadata and full SQL text.
+- ``docs/reference/cli_and_scripts_reference.md``, ``configuration_reference.md``, ``dependency_reference.md`` and
+  ``project_structure.md`` - see ``forgeops.docsgen_project``.
+- ``postman/ForgeOps.postman_collection.json`` - every API operation for Postman.
 
 Regenerate with ``python -m forgeops.cli docs all``. A test fails if a committed reference is out of date.
 """
@@ -28,6 +31,10 @@ TARGET_FILES = {
     "database": "database_schema_reference.md",
     "api": "api_endpoint_reference.md",
     "sql-handbook": "sql_catalog_reference.md",
+    "cli": "cli_and_scripts_reference.md",
+    "config": "configuration_reference.md",
+    "dependencies": "dependency_reference.md",
+    "structure": "project_structure.md",
 }
 
 DOMAIN_TITLES = {
@@ -325,7 +332,12 @@ def _schema_fields(schema_name: str, components: dict[str, Any]) -> list[str]:
                 limits.append(f"{label} {prop[key]}")
         if "enum" in prop:
             limits.append("one of " + ", ".join(map(str, prop["enum"])))
-        default = f"default `{prop['default']}`" if "default" in prop else ""
+        if "default" not in prop:
+            default = ""
+        elif prop["default"] == "":
+            default = 'default `""` (empty)'
+        else:
+            default = f"default `{prop['default']}`"
         rows.append(
             f"| `{name}` | {_md(kind)} | {'yes' if name in required else 'no'} | "
             f"{_md('; '.join(x for x in [default, *limits] if x))} |"
@@ -359,7 +371,7 @@ def render_api_reference() -> str:
         "",
         "# API endpoint reference",
         "",
-        f"**{total} operations** on {len(routes)} paths, generated from the FastAPI application "
+        f"**{total} operations** on {len({r.path for r in routes})} paths, generated from the FastAPI application "
         f"(`forgeops.api.app:create_app`). Interactive documentation of the same API: "
         f"`http://127.0.0.1:8000/docs` (Swagger UI) and `/redoc`. Authentication, error format and worked "
         "examples are explained in [06 - API Documentation](../06_API_Documentation.md).",
@@ -732,11 +744,24 @@ def render_postman_collection() -> str:
     return json.dumps(collection, indent=2, ensure_ascii=False) + "\n"
 
 
+def _project_renderer(name: str):
+    def render_project_reference() -> str:
+        from forgeops import docsgen_project
+
+        return getattr(docsgen_project, name)()
+
+    return render_project_reference
+
+
 RENDERERS = {
     "database": render_database_reference,
     "api": render_api_reference,
     "sql-handbook": render_sql_reference,
     "postman": render_postman_collection,
+    "cli": _project_renderer("render_cli_reference"),
+    "config": _project_renderer("render_configuration_reference"),
+    "dependencies": _project_renderer("render_dependency_reference"),
+    "structure": _project_renderer("render_structure_reference"),
 }
 
 

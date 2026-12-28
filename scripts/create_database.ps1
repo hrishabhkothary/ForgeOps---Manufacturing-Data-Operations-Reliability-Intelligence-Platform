@@ -7,9 +7,15 @@
     password in this terminal - it is never stored or written to disk.
 
     Creates (only if missing):
-      roles     forgeops_owner, forgeops_app, forgeops_readonly (names from .env)
-      databases forgeops, forgeops_test
+      - roles: forgeops_owner, forgeops_app, forgeops_readonly (names from .env)
+      - databases: forgeops, forgeops_test
     Re-running is safe: passwords are re-synchronised with .env, nothing is dropped.
+
+.PARAMETER SuperUser
+    PostgreSQL superuser used for the bootstrap (default postgres).
+
+.PARAMETER PsqlPath
+    Full path to psql.exe if it is not on PATH or in C:\Program Files\PostgreSQL\<version>\bin.
 
 .EXAMPLE
     .\scripts\create_database.ps1

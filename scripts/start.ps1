@@ -13,8 +13,17 @@
     Process ids are written to .run\api.pid and .run\ui.pid; .\scripts\stop.ps1 stops exactly those
     processes and nothing else. Already-running ForgeOps processes are reused, not duplicated.
     To run a component in the foreground instead (logs in the terminal, Ctrl+C to stop):
-        .\.venv\Scripts\python.exe -m forgeops.cli serve-api
-        .\.venv\Scripts\python.exe -m forgeops.cli serve-ui
+      - API: .\.venv\Scripts\python.exe -m forgeops.cli serve-api
+      - UI:  .\.venv\Scripts\python.exe -m forgeops.cli serve-ui
+
+.PARAMETER NoTraffic
+    Do not generate the round of simulated partner traffic after start-up.
+
+.PARAMETER NoBrowser
+    Do not open the web interface in the default browser.
+
+.PARAMETER TimeoutSeconds
+    How long to wait for each health endpoint before giving up (default 90).
 
 .EXAMPLE
     .\scripts\start.ps1

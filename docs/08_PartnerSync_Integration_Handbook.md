@@ -90,7 +90,7 @@ For every record (each in its own savepoint):
 | 2. Schema version | Required fields of an ACTIVE or DEPRECATED version present | `SCHEMA_MISMATCH` (SCHEMA_VALIDATION) |
 | 3. Mapping | Required fields, types, formats (with time-zone companions), enums, minimums | `MISSING_REQUIRED_FIELD`, `TYPE_MISMATCH`, `FORMAT_MISMATCH`, `INVALID_ENUM`, `MISSING_PARTNER_IDENTIFIER` (SCHEMA_VALIDATION); `NEGATIVE_QUANTITY`, `VALUE_OUT_OF_RANGE`, `PARTNER_MISMATCH` (BUSINESS_RULE) |
 | 4. References | Facility, line, work order, batch, SKU exist and belong together; serial format matches the product | `REFERENCE_NOT_FOUND`, `REFERENCE_MISMATCH`, `SERIAL_FORMAT_INVALID` (REFERENTIAL_INTEGRITY) |
-| 5. Business rules | Plausible timestamps, quantities | `INVALID_TIMESTAMP`, `NEGATIVE_QUANTITY` (BUSINESS_RULE) |
+| 5. Business rules | Plausible timestamps (event at most 10 min in the future and at most 45 days old; production date not in the future), non-negative quantities, positive shipment-line quantities, firmware version present on `FIRMWARE_FLASH` events | `INVALID_TIMESTAMP`, `NEGATIVE_QUANTITY` (BUSINESS_RULE); `MISSING_REQUIRED_FIELD` (SCHEMA_VALIDATION) |
 | 6. Idempotency | Event id, serial ownership, summary key | identical → duplicate (ignored); conflicting → `EVENT_UID_CONFLICT`, `SERIAL_ALREADY_REGISTERED`, `SUMMARY_CONFLICT` (DUPLICATE_CONFLICT) |
 | 7. Apply | Insert-only: events, devices (first event registers the serial), batch counters, reports, manifests, shipments (devices become SHIPPED) | unexpected errors → PROCESSING_ERROR (retryable) |
 

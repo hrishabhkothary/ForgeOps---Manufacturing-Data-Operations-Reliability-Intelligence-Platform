@@ -4,16 +4,22 @@
 
 .DESCRIPTION
     Checks, in order:
-      Python environment      .venv exists and uses Python 3.12
-      Dependency installation pip check + every pinned package at its pinned version
-      Configuration           .env present and valid
-      Database                connectivity for the owner/app/read-only roles, migration status, demo data
-      Application modules     every ForgeOps module imports; SQL catalog files present
-      Backend                 API health and readiness, essential endpoints incl. role restrictions
-      Frontend                Streamlit health endpoint
-      MCP server              starts over stdio, lists its tools and answers a tool call
+      - Python environment: .venv exists and uses Python 3.12
+      - Dependency installation: pip check + every pinned package at its pinned version
+      - Configuration: .env present and valid
+      - Database: connectivity for the owner/app/read-only roles, migration status, demo data
+      - Application modules: every ForgeOps module imports; SQL catalog files present
+      - Backend: API health and readiness, essential endpoints incl. role restrictions
+      - Frontend: Streamlit health endpoint
+      - MCP server: starts over stdio, lists its tools and answers a tool call
 
     Start the application first (.\scripts\start.ps1) or skip the running-service checks with -NoServices.
+
+.PARAMETER NoServices
+    Skip the checks that need the running API and web interface.
+
+.PARAMETER NoMcp
+    Skip starting the MCP server over stdio.
 
 .EXAMPLE
     .\scripts\verify.ps1

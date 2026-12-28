@@ -9,13 +9,13 @@ Everything in this report was **actually executed**. Results are quoted from the
 | Date | 2026-12-28 |
 | Environment | Windows 11 Home (10.0.26300), Python 3.12.10, PostgreSQL 19.0, pytest 9.2.0, pytest-cov 7.1.0 |
 | Command | `python -m pytest --cov=forgeops --cov-report=term -q -rA` |
-| Result | **315 passed, 0 failed, 0 skipped** in 74.6 s |
-| Line coverage | **86 %** (11,048 statements, 1,493 not executed) |
-| Lint | `ruff check forgeops tests` — all checks passed; `ruff format --check` — 142 files formatted |
+| Result | **322 passed, 0 failed, 0 skipped** in 244.9 s (with coverage; 143.5 s without) |
+| Line coverage | **88 %** (12,500 statements, 1,550 not executed) |
+| Lint | `ruff check forgeops tests` — all checks passed; `ruff format --check` — 145 files formatted |
 
 | Category | Tests | What they exercise |
 |---|---|---|
-| Unit | 197 | Pure logic, no database: SLA rules, SQL guard, schema registry and drift, webhook signatures and API keys, retry/backoff, health and reconciliation classification, ticket transitions, RCA approval rules, parsers, SQL catalog integrity, ResolveIQ safety (injection, envelopes, evidence validation, entity extraction, intent), passwords, tokens, masking, `.env` initialisation, Postman example bodies |
+| Unit | 204 | Pure logic, no database: SLA rules, SQL guard, schema registry and drift, webhook signatures and API keys, retry/backoff, health and reconciliation classification, ticket transitions, RCA approval rules, parsers, SQL catalog integrity, ResolveIQ safety (injection, envelopes, evidence validation, entity extraction, intent), passwords, tokens, masking (also in log records), `.env` initialisation, Postman example bodies, the documentation PDF (every document placed, tables parsed, links resolved, table column widths, complete layout) |
 | Integration | 110 | Real PostgreSQL test database: schema vs migrations, role privileges, audit immutability, seeding idempotency, authentication, lockout, revocation, RBAC and partner scoping, audit of denials, error envelopes, ticket lifecycle, escalation, RCA workflow and separation of duties, uploads/idempotency, drift and schema proposals, partner push, signed webhooks, REST outage with dead-lettering and recovery, DLQ rules, reconciliation (4 types), data-quality runs and triage, integration health, all 27 SQL investigations, EXPLAIN, ad-hoc guard and database permissions, knowledge-base search, generated documentation freshness, ResolveIQ offline investigations, prompt injection, live-provider tool loop (fake client), provider fallback, MCP in memory and over stdio, CLI safety rails, drop-folder scheduler, simulated traffic, installation verifier |
 | End-to-end | 8 | The complete partner-data incident journey through the API (1 test, 9 stages); Streamlit pages rendered for 4 roles against a live API, sign-in page, ResolveIQ page investigation, SQL Lab execution (7 tests) |
 
@@ -28,9 +28,10 @@ Tests per file (from the run):
 | `tests/unit/test_sql_guard.py` | 27 |
 | `tests/unit/test_resolveiq_safety.py` | 21 |
 | `tests/unit/test_sla_rules.py` | 17 |
+| `tests/unit/test_security_primitives.py` | 17 |
 | `tests/unit/test_partner_security_and_retry.py` | 16 |
-| `tests/unit/test_security_primitives.py` | 16 |
 | `tests/unit/test_schema_registry.py` | 8 |
+| `tests/unit/test_pdf_documentation.py` | 6 |
 | `tests/unit/test_env_file.py` | 3 |
 | `tests/integration/test_sqllab_kb_docs.py` | 35 |
 | `tests/integration/test_auth_rbac_audit.py` | 22 |
@@ -60,25 +61,31 @@ Tests per file (from the run):
   applied to the model's report. **No real API call was made during development.**
 - **MCP tests** use the SDK's in-memory client (`Client(mcp)`), and one test starts the server as a stdio subprocess
   exactly as Claude Code does.
-- **Generated docs:** a test regenerates the database/API/SQL references and the Postman collection in memory and
-  fails if the committed files differ.
+- **Generated docs:** a test regenerates the seven references in `docs/reference/` (database schema, API endpoints,
+  SQL catalog, CLI and scripts, configuration, dependencies, project structure) and the Postman collection in
+  memory, and fails if the committed files differ.
+- **Documentation PDF:** `tests/unit/test_pdf_documentation.py` checks that every Markdown document of the project
+  has a place in the book, that every Markdown table is parsed as a table, that every link between documents (224
+  links, 123 of them to a section) lands on a document and heading inside the book, that identifier columns in
+  tables are never split inside a word and one long identifier cannot squeeze the narrow columns, and lays out
+  the complete book once (marked `slow`).
 
-Commands:
+Commands (times from the last runs on the development laptop, which was running on battery):
 
 ```powershell
-python -m pytest                     # everything (~75 s)
-python -m pytest tests\unit          # no database needed (~5 s)
-python -m pytest -m "not slow"       # skip the Streamlit and MCP-subprocess tests
-python -m pytest --cov=forgeops      # coverage
+python -m pytest                     # everything: 322 tests, 144 s
+python -m pytest tests\unit          # no database needed: 204 tests, 14 s (most of it the PDF layout test)
+python -m pytest -m "not slow"       # skip the Streamlit, MCP-subprocess and PDF layout tests: 313 tests, 47 s
+python -m pytest --cov=forgeops      # with coverage: 245 s
 ```
 
 ## 3. Coverage notes
 
-Areas below the 86 % average, and why:
+Areas below the 88 % average, and why:
 
 | Module | Coverage | Reason / how it was verified instead |
 |---|---|---|
-| `forgeops/cli.py` | 59 % | Thin command wrappers; the scripts that call them were run manually (section 4) |
+| `forgeops/cli.py` | 57 % | Thin command wrappers; the scripts that call them were run manually (section 4) |
 | `forgeops/ops.py` | 69 % | Running-service checks need the started servers; executed through `verify.ps1` (15/15 OK) |
 | `forgeops/partnersync/scheduler.py` | 56 % | The scanning function is tested; the background loop is not |
 | `forgeops/resolveiq/providers/anthropic_provider.py` | 58 % | Error-mapping branches for real API failures (rate limit, timeout, authentication) are not exercised without a real API; the fallback path is tested |
@@ -97,6 +104,7 @@ Areas below the 86 % average, and why:
 | Stop | `.\scripts\stop.ps1` | Both process trees stopped; ports 8000 and 8501 free; no ForgeOps processes left |
 | MCP registration text | `python -m forgeops.cli mcp-config` | Correct `claude mcp add` command and `.mcp.json` for this checkout |
 | `init-env` without dependencies | `py -3.12 -m forgeops.cli init-env` (plain Python) | Works; pydantic not loaded |
+| Documentation PDF | `python -m forgeops.cli docs pdf`, then about 40 pages rendered to images and reviewed: cover, about, document map, contents, part dividers, all 9 figures, wide tables, code blocks, every appendix | Builds in about 40 s; layout defects found in the review (overlapping labels, headings left alone at a page end, a table printed as text, split identifiers) fixed and re-checked |
 
 Not verified: a visual review of the UI in a real browser (the UI was verified headlessly with AppTest); registering
 the MCP server inside a real Claude Code session (the stdio protocol was verified with the official SDK client);
@@ -137,6 +145,7 @@ UAT cases were executed as scripted acceptance tests (API and Streamlit AppTest)
 | UAT-26 | End-to-end S3 journey | Partner query → fix → reconciliation 100 % → RCA approved → closed; audit complete | As expected | Pass | `test_missing_partner_data_journey` |
 | UAT-27 | UI interactions | ResolveIQ page investigation and SQL Lab execution work in the UI | As expected | Pass | `test_resolveiq_page_runs_an_investigation`, `test_sql_lab_page_executes_a_catalog_investigation` |
 | UAT-28 | Audit immutability | UPDATE/DELETE/TRUNCATE refused for app and owner roles | As expected | Pass | `test_audit_trail_is_append_only_for_every_role`, `test_owner_cannot_truncate_the_audit_trail` |
+| UAT-29 | Build the complete documentation PDF | Every document included; contents, bookmarks and links work; diagrams drawn; nothing overflows the page | As expected (after fixes D-16 to D-19) | Pass | `test_pdf_documentation.py` (6), manual: `python -m forgeops.cli docs pdf` and a visual review of the rendered pages (section 4) |
 
 ## 6. Defect register
 
@@ -159,6 +168,12 @@ Defects found during development and testing. All are fixed; each fix is covered
 | D-13 | Major | Seeding (earlier) | Decimal values could not be written to JSONB | JSON serializer on the engine | Seeding |
 | D-14 | Major | Seeding (earlier) | Late-binding closures ingested the wrong scenario file | Values bound at definition | Seeding + DQ findings |
 | D-15 | Minor | Seeding (earlier) | Records missing only the partner identifier were classified as schema mismatch, so DQ-004 never fired | Validate against the active version when no unexpected fields exist | DLQ test (MISSING_PARTNER_IDENTIFIER) |
+| D-16 | Minor | Documentation review (PDF) | Docs 02 and 04 stated 14 API router modules; the code has 13 (plus the partner-simulator endpoint) | Docs and figure corrected | Counted from `create_app()` |
+| D-17 | Minor | Documentation review (PDF) | The pipeline diagram listed *stage order* as an ingestion business rule; the pipeline checks timestamps, quantities and the firmware version, and stage order is data-quality rule DQ-005 | Docs 02 and 08 corrected | `partnersync/apply.py` (`business_rule_errors`) |
+| D-18 | Minor | Documentation review (PDF) | Doc 00 described the schema version as auto-drafted; it is drafted from a drift event on request (`POST /partnersync/schemas/from-drift`) and approved by an administrator | Wording corrected | Code review |
+| D-19 | Minor | Generated reference | The API reference gave the number of operations as the number of paths (101 operations are on 91 paths) and showed empty-string defaults as an empty code span; reStructuredText double-backtick literals from docstrings leaked into the project structure reference | Distinct paths counted; `""` (empty); Markdown code | Docs freshness test |
+| D-20 | Minor | Documentation review | `.env.example` lacked three settings the application reads (`FORGEOPS_DB_POOL_SIZE`, `FORGEOPS_DB_MAX_OVERFLOW`, `FORGEOPS_JWT_ALGORITHM`) and most keys had no explanation | Every key documented; the three settings added with their defaults | `test_env_file.py`, `check-config` |
+| D-21 | Minor | Full-suite run (captured output) | The log handler kept the `sys.stderr` object from start-up; under pytest (which swaps and closes its capture streams per test) later records failed with "I/O operation on closed file" — 139 such messages in passing tests' output, and those log lines were lost | `CurrentStderrHandler` looks up `sys.stderr` for every record (no change in a normal process) | `test_log_handler_masks_secrets_and_follows_the_current_stderr`; next full run without logging errors |
 
 Open defects: none known.
 
@@ -179,7 +194,11 @@ Open defects: none known.
 
 - Dashboard overview: ≈ 0.7 s per request on the default dataset during development (measured in a smoke run).
 - Seeding the default profile: ≈ 50 s; small profile ≈ 10 s.
-- Full test suite: 74.6 s.
+- Full test suite (322 tests): 144 s without coverage, 245 s with coverage, measured on battery power with other
+  applications open; the earlier 315-test run took 74.6 s. The new PDF layout test takes 12–27 s of that. Timings
+  vary strongly with the machine's load: with unchanged UI code, the four Streamlit page-rendering tests took 126 s
+  in one run and 57 s in another. `-m "not slow"` runs 313 tests in 47 s.
+- Building the documentation PDF (`docs pdf`, about 220 pages, final multi-pass layout): about 40 s.
 - SQL-24 vs SQL-25 (EXPLAIN ANALYZE, one run): rows removed by filter 2,408 vs 0; buffers 426 vs 56.
 
 ## 9. Release validation process

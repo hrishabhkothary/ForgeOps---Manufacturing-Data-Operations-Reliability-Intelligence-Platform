@@ -47,7 +47,7 @@ were written but never executed.
 - **What:** asynchronous-capable Python web framework built on Starlette and Pydantic.
 - **Why:** typed request/response models, automatic OpenAPI and Swagger UI, dependency injection that expresses
   authentication and permissions declaratively (`Depends(require(Permission.X))`).
-- **Function / where:** `forgeops/api/` — 14 routers, 101 operations, middleware, error handlers.
+- **Function / where:** `forgeops/api/` — 13 routers, 101 operations, middleware, error handlers.
 - **Communication:** receives HTTP from the UI, Postman and partners; calls the service layer in-process.
 - **Appropriateness:** the API is the single enforcement point for every rule.
 - **Benefits:** validation errors and documentation for free; easy testing with `TestClient`.
@@ -108,7 +108,7 @@ were written but never executed.
 - **What:** Python framework for data applications.
 - **Why:** data-heavy screens (tables, charts, forms) built quickly in the same language; role-aware multipage
   navigation (`st.navigation`); testable with `AppTest`.
-- **Where:** `forgeops/ui/` (14 pages).
+- **Where:** `forgeops/ui/` (13 pages plus the sign-in page).
 - **Communication:** pure HTTP client of the API (bearer token per user) — no database access.
 - **Benefits:** fast iteration; good fit for an internal operations console.
 - **Limitations:** re-runs the script on every interaction; less layout control than a SPA framework; not designed

@@ -88,7 +88,12 @@ def cmd_migration_status(_: argparse.Namespace) -> int:
 
 
 def _add_seed_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--profile", choices=["small", "default", "large"], default="default")
+    p.add_argument(
+        "--profile",
+        choices=["small", "default", "large"],
+        default="default",
+        help="Data size: small (7 days, 1 line per facility), default (21 days, 2 lines), large (30 days, 3 lines)",
+    )
     p.add_argument("--seed", type=int, default=None, help="Random seed (default: FORGEOPS_SEED)")
     p.add_argument("--anchor-date", default=None, help="YYYY-MM-DD 'today' for the dataset (default: today, UTC)")
     p.add_argument("--days", type=int, default=None, help="Days of history (overrides profile)")
@@ -289,11 +294,36 @@ def cmd_serve_ui(args: argparse.Namespace) -> int:
 
 
 def _add_docs_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("target", choices=["sql-handbook", "database", "api", "postman", "all"])
+    p.add_argument(
+        "target",
+        choices=[
+            "sql-handbook",
+            "database",
+            "api",
+            "postman",
+            "cli",
+            "config",
+            "dependencies",
+            "structure",
+            "all",
+            "pdf",
+        ],
+        help="all = every generated reference + the Postman collection; pdf = the complete documentation as one PDF",
+    )
 
 
-@command("docs", "Regenerate the generated reference sections of the documentation", _add_docs_args)
+@command(
+    "docs",
+    "Regenerate the generated references and Postman collection, or build the complete documentation PDF",
+    _add_docs_args,
+)
 def cmd_docs(args: argparse.Namespace) -> int:
+    if args.target == "pdf":
+        from forgeops.pdfbook import build_pdf
+
+        path, pages = build_pdf()
+        print(f"wrote {path} ({pages} pages)")
+        return 0
     from forgeops.docsgen import generate
 
     for path in generate(args.target):

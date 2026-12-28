@@ -80,9 +80,10 @@ forgeops/
   knowledge/               runbook loading and full-text search
   resolveiq/               tools, safety, report model, offline engine, providers/anthropic, agent, MCP server
   seed/                    reference data, baseline generator, scenario runner, history, loader
-  api/                     FastAPI app, dependencies, routers (14), schemas, serializers, errors, middleware
-  ui/                      Streamlit entry point, API client, components, theme, 14 page views
-  cli.py, ops.py, docsgen.py   command line, verification/traffic helpers, generated documentation
+  api/                     FastAPI app, dependencies, routers (13), schemas, serializers, errors, middleware
+  ui/                      Streamlit entry point, API client, components, theme, 14 views (13 pages + sign-in)
+  cli.py, ops.py           command line, verification/traffic helpers
+  docsgen*.py, pdfbook.py  generated references and Postman collection, the complete documentation PDF
 ```
 
 Dependencies point one way: `api` / `ui` / `cli` → services (`core`, `partnersync`, `quality`, `sqllab`,
@@ -95,7 +96,7 @@ business flow crosses modules (for example PartnerSync raising an incident throu
 flowchart TB
     R["HTTP request"] --> MW["RequestContextMiddleware<br/>request id, access log,<br/>security headers"]
     MW --> CORS["CORS (UI origins only)"]
-    CORS --> RT["Router (14 modules)"]
+    CORS --> RT["Router (13 modules)"]
     RT --> DEP["Dependencies<br/>get_current_principal (JWT + revocation)<br/>require(permission) - audits denials<br/>get_db / get_ro_db sessions"]
     DEP --> SVC["Service function<br/>validation, business rules,<br/>partner scoping, audit"]
     SVC --> ORM["SQLAlchemy 2 session<br/>(app or read-only role)"]
@@ -159,14 +160,14 @@ flowchart LR
     REC --> SCH["Select schema version<br/>ACTIVE, then DEPRECATED"]
     SCH --> MAP["Validate & map to canonical<br/>types, formats, enums, time zones"]
     MAP --> REF["Reference checks<br/>facility, line, WO, batch, SKU"]
-    REF --> BR["Business rules<br/>stage order, quantities, firmware"]
+    REF --> BR["Business rules<br/>timestamps, quantities, firmware"]
     BR --> IDEM["Idempotency<br/>event id / record hash"]
     IDEM --> APPLY["Apply (insert-only)<br/>events, devices, reports,<br/>manifests, shipments"]
     MAP -- fails --> DLQ["Dead-letter queue<br/>raw payload + reason"]
     REF -- fails --> DLQ
     BR -- fails --> DLQ
     IDEM -- conflict --> DLQ
-    RUN --> DRIFT["Drift detection<br/>-> schema proposal"]
+    RUN --> DRIFT["Drift detection<br/>-> schema version drafted<br/>from it on request"]
     RUN --> INC["Auto incident<br/>(>= 10 records, >= 50 % rejected)"]
     DLQ --> RP["Reprocess / bulk / corrected payload / discard<br/>scheduled retries (backoff)"]
     RP --> SCH

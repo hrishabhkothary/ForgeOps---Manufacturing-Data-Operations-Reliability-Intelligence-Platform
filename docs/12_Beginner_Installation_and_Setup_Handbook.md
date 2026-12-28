@@ -292,9 +292,9 @@ python -m pip install --no-deps -e .
 python -m pip check
 ```
 
-**What it does:** installs the exact, tested versions of every library (`requirements.txt`) plus the test tools
-(pytest, ruff), then registers the `forgeops` package itself in *editable* mode (your code changes apply
-immediately). `pip check` confirms that nothing is inconsistent. The first run downloads the packages and takes a
+**What it does:** installs the exact, tested versions of every library (`requirements.txt`) plus the test, lint and
+documentation tools (pytest, pytest-cov, ruff, and reportlab, which builds the documentation PDF), then registers the
+`forgeops` package itself in *editable* mode (your code changes apply immediately). `pip check` confirms that nothing is inconsistent. The first run downloads the packages and takes a
 few minutes.
 
 **Success looks like:** `Successfully installed ...` and finally `No broken requirements found.`
@@ -588,13 +588,14 @@ python -m pytest
 `forgeops_test` database: they reset it and load the small demo profile at the start (the suite refuses to run if
 the test database name equals the main one). Your demo data in `forgeops` is never touched.
 
-**Success looks like:** dots and finally a line such as `315 passed in 74.61s` (the number grows as tests are added).
+**Success looks like:** dots and finally a line such as `322 passed in 143.50s (0:02:23)` (the number grows as tests
+are added; the time depends on your machine).
 
 Useful variants:
 
 ```powershell
-python -m pytest tests\unit                 # pure logic only, no database, ~5 s
-python -m pytest -m "not slow"              # skip the UI and MCP-subprocess tests
+python -m pytest tests\unit                 # pure logic only, no database (~15 s, most of it the PDF layout test)
+python -m pytest -m "not slow"              # skip the UI, MCP-subprocess and PDF layout tests (~1 min)
 python -m pytest --cov=forgeops             # with a coverage report
 python -m ruff check forgeops tests         # code style / lint
 ```
@@ -674,6 +675,11 @@ After a reboot: PostgreSQL starts automatically (if its service is *Automatic*);
 Your data stays in the database between restarts.
 
 **Success looks like:** `[OK] ui stopped (PID …)` / `[OK] api stopped (PID …)`; ports 8000 and 8501 are free.
+
+**Where to go next:** the screen-by-screen [User Interface Guide](15_User_Interface_Guide.md), the one-page
+[Quick Reference](16_Quick_Reference.md), the [Glossary and FAQ](17_Glossary_and_FAQ.md), and the complete
+documentation book `docs\ForgeOps_Complete_Documentation.pdf`. The book is rebuilt from the repository's documents
+with `python -m forgeops.cli docs pdf`.
 
 ---
 

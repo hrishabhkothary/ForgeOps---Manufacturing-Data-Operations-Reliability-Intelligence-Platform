@@ -30,7 +30,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.2,<9.3", "pytest-cov>=7.1,<7.2", "ruff>=0.17,<0.18"]
+dev = ["pytest>=9.2,<9.3", "pytest-cov>=7.1,<7.2", "ruff>=0.17,<0.18", "reportlab>=5.2,<5.3"]
 
 [project.scripts]
 forgeops = "forgeops.cli:main"

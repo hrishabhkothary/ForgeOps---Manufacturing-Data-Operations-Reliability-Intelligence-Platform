@@ -71,7 +71,7 @@ Typical, recurring problems — all reproduced in the demo data:
 |---|---|
 | Heterogeneous partner interfaces | One pipeline for six channels, versioned schema registry per partner and record type, canonical data model |
 | Silent data loss | Every inbound record is stored as received; invalid records are quarantined (never dropped) with the reason |
-| Partner schema changes | Drift detection (missing/renamed/new fields, format changes), auto-drafted schema version, admin approval, bulk replay |
+| Partner schema changes | Drift detection (missing/renamed/new fields, format changes), a schema version drafted from the drift on request, admin approval, bulk replay |
 | Transient outages | Exponential backoff with jitter, `Retry-After`, dead-lettered pages, cursor not advanced, scheduled retries |
 | Duplicates | Idempotency by event id and content hash; conflicting duplicates rejected; 13 data-quality rules |
 | "Is the data complete?" | Four reconciliations with exception lists: partner totals, serial manifests, shipments, expected events |

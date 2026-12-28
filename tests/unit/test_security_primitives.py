@@ -95,3 +95,31 @@ def test_sensitive_keys_are_masked_recursively():
 def test_email_masking():
     assert mask_email("lucia.romero@altamira.example") == "l***@altamira.example"
     assert mask_email(None) is None
+
+
+def test_log_handler_masks_secrets_and_follows_the_current_stderr(monkeypatch):
+    """Records go to whatever sys.stderr is now - also after the previous stream was closed (as test runners do)."""
+    import io
+    import logging
+    import sys
+
+    from forgeops.logging_config import CurrentStderrHandler, SensitiveDataFilter
+
+    handler = CurrentStderrHandler()
+    handler.addFilter(SensitiveDataFilter())
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger = logging.getLogger("forgeops.tests.stderr")
+    logger.propagate = False
+    logger.addHandler(handler)
+    try:
+        first, second = io.StringIO(), io.StringIO()
+        monkeypatch.setattr(sys, "stderr", first)
+        logger.warning("first record")
+        assert "first record" in first.getvalue()
+        first.close()
+        monkeypatch.setattr(sys, "stderr", second)
+        logger.warning("connecting with password=hunter2!")
+    finally:
+        logger.removeHandler(handler)
+    assert MASK in second.getvalue()
+    assert "hunter2" not in second.getvalue()

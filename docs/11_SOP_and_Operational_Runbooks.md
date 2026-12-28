@@ -32,7 +32,7 @@ page, and used by ResolveIQ's `search_runbooks` tool — so the same procedures 
 ```mermaid
 flowchart LR
     T["Ticket arrives<br/>(manual, partner, monitor, DQ)"] --> S1["SOP: Investigating<br/>a support request"]
-    S1 --> R["Problem-specific runbook<br/>(missing data, schema change,<br/>duplicates, delay, shipment,<br/>sequence, integration failure)"]
+    S1 --> R["Problem-specific runbook<br/>(missing data, schema change,<br/>duplicates, delay, shipment,<br/>sequence, integration failure,<br/>dead-letter queue)"]
     R --> REC["SOP: Performing<br/>reconciliation (validate)"]
     S1 -->|"SLA threshold / other team"| ESC["SOP: Escalating"]
     REC --> RCA["SOP: Conducting RCA<br/>(SEV1/SEV2, recurring)"]

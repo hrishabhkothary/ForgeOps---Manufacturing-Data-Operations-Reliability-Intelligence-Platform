@@ -13,8 +13,8 @@ Final state of the build (2026-12-28). Status values: **Done** (implemented and 
 | 4. PartnerSync | Six channels, schema registry + drift, pipeline, DLQ, retries, monitoring, reconciliation, scheduler, simulator | Done | `test_partnersync_flows.py`, e2e journey |
 | 5. ResolveIQ | Tools, safety, offline engine, Anthropic provider, agent, MCP server | Done | `test_resolveiq_mcp.py`, safety unit tests, MCP stdio test (live API never called) |
 | 6. SQL analytics & reporting | 27 investigations, guard, executor, dashboards, metric definitions | Done | All 27 executed in tests |
-| 7. Integration & testing | 315 tests (unit 197, integration 110, e2e 8), 86 % coverage | Done | docs/10 |
-| 8. Documentation & readiness | Docs 00–14 (+8 module docs), scenarios and sample RCAs, generated references, Postman, scripts, runbooks | Done | Docs freshness test, manual script runs |
+| 7. Integration & testing | 322 tests (unit 204, integration 110, e2e 8), 88 % coverage | Done | docs/10 |
+| 8. Documentation & readiness | Docs 00–17 (+8 module docs), scenarios and sample RCAs, 7 generated references, the complete documentation PDF, Postman, scripts, runbooks | Done | Docs freshness test, PDF build test, link check, manual script runs |
 | 9. Final verification | Reset + reseed main DB, start, verify (15/15), stop, full suite | Done | docs/10 section 4 |
 
 ## Deliverables checklist
@@ -22,7 +22,7 @@ Final state of the build (2026-12-28). Status values: **Done** (implemented and 
 | Deliverable | Status |
 |---|---|
 | FastAPI backend (101 operations), Swagger/ReDoc | Done |
-| Streamlit UI (14 pages, role-aware navigation) | Done |
+| Streamlit UI (13 pages plus sign-in, role-aware navigation) | Done |
 | PostgreSQL schema, 3 least-privilege roles, audit triggers | Done |
 | Synthetic data generator (3 profiles, 7 scenarios, deterministic, idempotent) | Done |
 | SQL Investigation Lab (27 queries, EXPLAIN, guarded ad-hoc SQL) | Done |
@@ -36,7 +36,8 @@ Final state of the build (2026-12-28). Status values: **Done** (implemented and 
 | Postman collection (generated, all operations) | Done |
 | Dockerfile / docker-compose.yml | Done — not executed (Docker not installed) |
 | Cloud deployment | Not done (documented options only) |
-| Documentation 00–14, README, ARCHITECTURE, scenarios | Done |
+| Documentation 00–17, README, ARCHITECTURE, scenarios | Done |
+| Complete documentation PDF ([docs/ForgeOps_Complete_Documentation.pdf](docs/ForgeOps_Complete_Documentation.pdf), built from the repository by `python -m forgeops.cli docs pdf`) | Done |
 
 ## Decisions and deviations worth knowing
 

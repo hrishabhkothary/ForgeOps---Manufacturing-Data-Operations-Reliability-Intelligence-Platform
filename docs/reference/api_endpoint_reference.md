@@ -2,7 +2,7 @@
 
 # API endpoint reference
 
-**101 operations** on 101 paths, generated from the FastAPI application (`forgeops.api.app:create_app`). Interactive documentation of the same API: `http://127.0.0.1:8000/docs` (Swagger UI) and `/redoc`. Authentication, error format and worked examples are explained in [06 - API Documentation](../06_API_Documentation.md).
+**101 operations** on 91 paths, generated from the FastAPI application (`forgeops.api.app:create_app`). Interactive documentation of the same API: `http://127.0.0.1:8000/docs` (Swagger UI) and `/redoc`. Authentication, error format and worked examples are explained in [06 - API Documentation](../06_API_Documentation.md).
 
 Authentication column: **permission** = bearer token of a user whose role grants that permission (see the role matrix in the Authentication & RBAC module document); **signed-in** = any valid bearer token, with finer checks inside the service (for example partner scoping); **public** = no token.
 
@@ -231,7 +231,7 @@ Authentication column: **permission** = bearer token of a user whose role grants
 | `grant_type` | string or null | no |  |
 | `username` | string | yes |  |
 | `password` | string | yes |  |
-| `scope` | string | no | default `` |
+| `scope` | string | no | default `""` (empty) |
 | `client_id` | string or null | no |  |
 | `client_secret` | string or null | no |  |
 
@@ -343,17 +343,17 @@ Authentication column: **permission** = bearer token of a user whose role grants
 
 | Field | Type | Required | Default / constraints |
 |---|---|---|---|
-| `incident_summary` | string | no | default ``; max length 10000 |
-| `business_impact` | string | no | default ``; max length 10000 |
-| `initial_observations` | string | no | default ``; max length 10000 |
+| `incident_summary` | string | no | default `""` (empty); max length 10000 |
+| `business_impact` | string | no | default `""` (empty); max length 10000 |
+| `initial_observations` | string | no | default `""` (empty); max length 10000 |
 | `timeline` | array of TimelineEntry | no |  |
 | `evidence` | array of EvidenceItem | no |  |
 | `sql_queries` | array of SqlQueryItem | no |  |
 | `findings` | array of RcaFinding | no |  |
-| `root_cause` | string | no | default ``; max length 10000 |
+| `root_cause` | string | no | default `""` (empty); max length 10000 |
 | `root_cause_status` | RootCauseStatus | no | default `UNRESOLVED` |
 | `root_cause_category` | RootCauseCategory | no | default `UNKNOWN` |
-| `resolution` | string | no | default ``; max length 10000 |
+| `resolution` | string | no | default `""` (empty); max length 10000 |
 | `preventive_actions` | array of PreventiveAction | no |  |
 
 <a id="schema-rcastatusrequest"></a>

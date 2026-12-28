@@ -53,6 +53,26 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, default=str)
 
 
+class CurrentStderrHandler(logging.StreamHandler):
+    """Writes each record to the *current* ``sys.stderr``.
+
+    A plain ``StreamHandler(sys.stderr)`` keeps the stream object it was created with; when a host replaces
+    ``sys.stderr`` (test runners capture output per test and close the old stream) later records would fail with
+    "I/O operation on closed file". In a normal process ``sys.stderr`` never changes, so behaviour is identical.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(sys.stderr)
+
+    @property
+    def stream(self):  # type: ignore[override]
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, _value) -> None:  # the stream is always looked up at write time
+        pass
+
+
 def configure_logging(level: str | None = None, fmt: str | None = None, stream=None) -> None:
     """Configure root logging once. Logs go to stderr (stdout is reserved for MCP stdio)."""
     global _CONFIGURED
@@ -61,7 +81,7 @@ def configure_logging(level: str | None = None, fmt: str | None = None, stream=N
     settings = get_settings()
     level = level or settings.log_level
     fmt = fmt or settings.log_format
-    handler = logging.StreamHandler(stream or sys.stderr)
+    handler = logging.StreamHandler(stream) if stream is not None else CurrentStderrHandler()
     handler.addFilter(SensitiveDataFilter())
     if fmt == "json":
         handler.setFormatter(JsonFormatter())

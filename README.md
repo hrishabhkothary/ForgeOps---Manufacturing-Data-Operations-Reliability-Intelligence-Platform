@@ -66,6 +66,10 @@ The full scripted walkthrough is in [docs/scenarios](docs/scenarios/Demonstratio
 
 ## Documentation
 
+**Everything in one book:** [docs/ForgeOps_Complete_Documentation.pdf](docs/ForgeOps_Complete_Documentation.pdf)
+— every document below plus the generated references, with a table of contents, bookmarks, internal links and drawn
+diagrams. It is built from these files, so it never drifts from them: `python -m forgeops.cli docs pdf`.
+
 | # | Document |
 |---|---|
 | 00 | [Project Overview](docs/00_Project_Overview.md) |
@@ -83,7 +87,11 @@ The full scripted walkthrough is in [docs/scenarios](docs/scenarios/Demonstratio
 | 12 | [Beginner Installation and Setup Handbook](docs/12_Beginner_Installation_and_Setup_Handbook.md) |
 | 13 | [Deployment Guide](docs/13_Deployment_Guide.md) |
 | 14 | [Future Roadmap](docs/14_Future_Roadmap.md) |
+| 15 | [User Interface Guide](docs/15_User_Interface_Guide.md) — every page, tab and button, by role |
+| 16 | [Quick Reference](docs/16_Quick_Reference.md) — addresses, users, commands, files, everyday tasks |
+| 17 | [Glossary and FAQ](docs/17_Glossary_and_FAQ.md) |
 | — | [Demonstration scenarios and sample RCAs](docs/scenarios/Demonstration_Scenarios_and_Sample_RCAs.md), [BUILD_PROGRESS.md](BUILD_PROGRESS.md) |
+| — | Generated from the code ([docs/reference/](docs/reference)): [CLI and scripts](docs/reference/cli_and_scripts_reference.md), [configuration](docs/reference/configuration_reference.md), [dependencies](docs/reference/dependency_reference.md), [project structure](docs/reference/project_structure.md) and the schema, endpoint and SQL catalog references above |
 
 ## Technology
 
