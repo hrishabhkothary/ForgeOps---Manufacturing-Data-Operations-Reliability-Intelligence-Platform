@@ -253,9 +253,14 @@ async def test_mcp_tools_return_evidence_and_are_audited(seeded_database, api):
         sql = await client.call_tool("run_approved_sql_diagnostic", {"query_id": "SQL-02"})
         health = await client.call_tool("get_partner_health", {"partner_code": "ACW"})
         runbooks = await client.call_tool("search_runbooks", {"query": "partner renamed a field"})
-    for result in (sql, health, runbooks):
+        logs = await client.call_tool(
+            "query_integration_logs", {"partner_code": "ACW", "facility_code": "FAC-04", "end_date": "2026-11-30"}
+        )
+    for result in (sql, health, runbooks, logs):
         assert not result.is_error
         assert result.structured_content["summary"]
+    # The S3 run (received 2026-11-30) is found when the window is anchored on that date.
+    assert "ING-" in json.dumps(logs.structured_content["data"]), logs.structured_content["summary"]
     assert "runbook-partner-schema-changes" in json.dumps(runbooks.structured_content)
     audit = api.get("/api/v1/audit/logs?source=MCP&limit=50", user="admin").json()
     assert {"resolveiq.tool.run_approved_sql_diagnostic", "resolveiq.tool.search_runbooks"} <= {

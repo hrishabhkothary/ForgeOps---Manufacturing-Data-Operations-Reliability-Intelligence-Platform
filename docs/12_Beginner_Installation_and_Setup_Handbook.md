@@ -329,7 +329,7 @@ Check the configuration (secrets are printed masked):
 python -m forgeops.cli check-config
 ```
 
-**Success looks like:** a JSON summary with `"***"` in place of every secret, and exit without any `PROBLEM:` line.
+**Success looks like:** a JSON summary in which every secret is shown only as `"set (hidden)"`, and no `PROBLEM:` line.
 
 **If it fails:** `PROBLEM: FORGEOPS_JWT_SECRET is missing or a placeholder` (or similar) → run
 `python -m forgeops.cli init-env`, which fills missing values without touching the others.

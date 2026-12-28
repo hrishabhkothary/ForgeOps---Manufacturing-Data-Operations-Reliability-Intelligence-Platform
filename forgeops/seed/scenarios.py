@@ -22,7 +22,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from forgeops.audit.service import record_audit
@@ -146,6 +146,35 @@ class ScenarioRunner:
         finding.ticket_id = ticket.id
         if finding.status == FindingStatus.OPEN:
             finding.status = FindingStatus.IN_PROGRESS
+
+    def burst_stats(self) -> tuple[int, float, int]:
+        """S5: (error %, p95 latency in seconds, dead-lettered pages) measured from the logged traffic."""
+        b0, b1 = self.gen.burst_window
+        row = self.s.execute(
+            text(
+                "SELECT count(*), count(*) FILTER (WHERE l.outcome <> 'SUCCESS'),"
+                " percentile_cont(0.95) WITHIN GROUP (ORDER BY l.latency_ms)"
+                " FROM api_request_logs l JOIN partner_integrations i ON i.id = l.integration_id"
+                " WHERE i.integration_code = 'KAG-REST-PULL' AND l.requested_at >= :b0 AND l.requested_at < :b1"
+            ),
+            {"b0": b0, "b1": b1},
+        ).one()
+        total, failed, p95 = int(row[0] or 0), int(row[1] or 0), float(row[2] or 0)
+        pct = round(100 * failed / total) if total else 0
+        return pct, round(p95 / 1000, 1), len(self.facts.get("s5_dlq", []))
+
+    def batch_outcome(self, batch_number: str) -> tuple[int, int]:
+        """(completed, scrapped) devices of a batch, counted from its production events."""
+        row = self.s.execute(
+            text(
+                "SELECT count(DISTINCT e.device_id) FILTER (WHERE e.event_type = 'PACKAGING' AND e.result = 'PASS'),"
+                " count(DISTINCT e.device_id) FILTER (WHERE e.event_type = 'SCRAP')"
+                " FROM production_events e JOIN production_batches b ON b.id = e.batch_id"
+                " WHERE b.batch_number = :b"
+            ),
+            {"b": batch_number},
+        ).one()
+        return int(row[0]), int(row[1])
 
     def ticket_by_recurrence(self, prefix: str) -> SupportTicket | None:
         return self.s.scalar(
@@ -301,10 +330,11 @@ class ScenarioRunner:
             self.add(ts, "S5 page fetch exhausted retries -> DLQ", dead_letter(ts))
 
         def open_ticket() -> None:
+            pct, p95, _ = self.burst_stats()
             t = incidents.create_ticket(
                 self.s,
                 self.system,
-                title="Kestrel REST API error burst - 42% of polls failing, p95 latency > 8 s",
+                title=f"Kestrel REST API error burst - {pct}% of polls failing, p95 latency {p95} s",
                 description=(
                     "Automated alert from the PartnerSync integration monitor: the Kestrel production-events "
                     "API (KAG-REST-PULL) started returning HTTP 503/504 at 09:00 UTC. Retries with exponential "
@@ -342,8 +372,8 @@ class ScenarioRunner:
                 a,
                 n(),
                 TicketStatus.INVESTIGATING,
-                note="Error rate 42% since 09:00 UTC, all 5xx from Kestrel's gateway; our requests and credentials "
-                "unchanged. Cursor is not advanced on failed pages, so no events are skipped.",
+                note=f"Error rate {self.burst_stats()[0]}% since 09:00 UTC, all 5xx from Kestrel's gateway; our "
+                "requests and credentials unchanged. Cursor is not advanced on failed pages, so no events are skipped.",
             ),
         )
         self.add(
@@ -423,10 +453,11 @@ class ScenarioRunner:
 
     def rca_s5(self, actor: Principal) -> None:
         b0, b1 = self.gen.burst_window
+        pct, _, pages = self.burst_stats()
         doc = rca.RcaDocument(
             incident_summary=(
                 "Between 09:00 and 09:45 UTC the Kestrel (KAG) production-events API returned HTTP "
-                "503/504 for 42% of ForgeOps polls. Six page fetches exhausted their retries and were "
+                f"5xx errors for {pct}% of ForgeOps polls. {pages} page fetches exhausted their retries and were "
                 "dead-lettered; all were recovered after the partner API recovered."
             ),
             business_impact=(
@@ -539,21 +570,21 @@ class ScenarioRunner:
 
         self.add(self.utc(4, 7, 10), "S6 assign auto-raised incident", pick_up)
         a2 = self.u("analyst2")
-        self.add(
-            self.utc(4, 7, 30),
-            "S6 investigate",
-            lambda: (
-                self.tickets.get("S6")
-                and incidents.transition(
-                    self.s,
-                    a2,
-                    self.tickets["S6"],
-                    TicketStatus.INVESTIGATING,
-                    note=f"ASN {self.facts.get('s6_shipment')} declares {plan.planned} units for batch {plan.number}; "
-                    f"production shows 2 units scrapped at FINAL_QA, so only {plan.planned - 2} good units exist.",
-                )
-            ),
-        )
+
+        def investigate() -> None:
+            if not self.tickets.get("S6"):
+                return
+            completed, scrapped = self.batch_outcome(plan.number)
+            incidents.transition(
+                self.s,
+                a2,
+                self.tickets["S6"],
+                TicketStatus.INVESTIGATING,
+                note=f"ASN {self.facts.get('s6_shipment')} declares {plan.planned} units for batch {plan.number}; "
+                f"production shows {scrapped} unit(s) scrapped, so only {completed} good units exist.",
+            )
+
+        self.add(self.utc(4, 7, 30), "S6 investigate", investigate)
         self.add(
             self.utc(4, 11, 0),
             "S6 waiting",
@@ -586,14 +617,15 @@ class ScenarioRunner:
         self.add(self.utc(3, 10, 0), "S6 RCA draft", lambda: self.tickets.get("S6") and self.rca_s6(a2, plan))
 
     def rca_s6(self, actor: Principal, plan: BatchPlan) -> None:
+        completed, scrapped = self.batch_outcome(plan.number)
+        gap = plan.planned - completed
         doc = rca.RcaDocument(
             incident_summary=(
                 f"Shipment {self.facts.get('s6_shipment')} declared {plan.planned} units of batch "
-                f"{plan.number} while production completed {plan.planned - 2} (2 units scrapped at "
-                "final QA)."
+                f"{plan.number} while production completed {completed} ({scrapped} unit(s) scrapped)."
             ),
             business_impact=(
-                "Downstream inventory at DC-FRA expects 2 units that do not exist; risk of allocating "
+                f"Downstream inventory at DC-FRA expects {gap} unit(s) that do not exist; risk of allocating "
                 "phantom stock to customer orders."
             ),
             initial_observations="DQ-009 flagged the batch; devices linked to the shipment = completed units.",
@@ -607,14 +639,14 @@ class ScenarioRunner:
             ],
             evidence=[
                 rca.EvidenceItem(ref="E1", description="Production vs shipment reconciliation (SQL-17)"),
-                rca.EvidenceItem(ref="E2", description="Two SCRAP events at FINAL_QA for the batch"),
+                rca.EvidenceItem(ref="E2", description=f"{scrapped} SCRAP event(s) for the batch"),
             ],
             sql_queries=[
                 rca.SqlQueryItem(
                     label="Production vs shipment per batch",
                     query_id="SQL-17",
                     purpose="Compare dispatched and completed quantities",
-                    result_summary=f"{plan.number}: shipped {plan.planned}, completed {plan.planned - 2}",
+                    result_summary=f"{plan.number}: shipped {plan.planned}, completed {completed}",
                 )
             ],
             findings=[
@@ -632,7 +664,7 @@ class ScenarioRunner:
             root_cause="Suspected: Nordhavn WMS derives the ASN quantity from the work-order plan when packing is open.",
             root_cause_status=RootCauseStatus.SUSPECTED,
             root_cause_category=RootCauseCategory.PARTNER_CHANGE,
-            resolution="Pending: partner to issue a corrected ASN; DC-FRA informed to hold the 2-unit difference.",
+            resolution=f"Pending: partner to issue a corrected ASN; DC-FRA informed to hold the {gap}-unit difference.",
             preventive_actions=[
                 rca.PreventiveAction(
                     action="Partner to derive ASN quantity from closed packing scans", owner="Nordhavn WMS team"

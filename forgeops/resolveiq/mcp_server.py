@@ -99,13 +99,28 @@ def query_integration_logs(
     partner_code: PartnerCode = None,
     facility_code: FacilityCode = None,
     days: Annotated[int, Field(ge=1, le=31)] = 3,
+    end_date: Annotated[
+        str | None,
+        Field(
+            default=None,
+            pattern=r"^\d{4}-\d{2}-\d{2}$",
+            description="Last day of the window (YYYY-MM-DD), e.g. the day after the production date investigated. "
+            "Default: the current data date.",
+        ),
+    ] = None,
     only_problems: bool = True,
 ) -> ToolOutput:
-    """Recent ingestion runs with rejected records, dead-letter queue summary, schema-drift observations and partner API
-    traffic. Requires partnersync:read."""
+    """Ingestion runs with rejected records, dead-letter queue summary, schema-drift observations and partner API
+    traffic in a window of `days` ending on `end_date`. Requires partnersync:read."""
     return _invoke(
         "query_integration_logs",
-        {"partner_code": partner_code, "facility_code": facility_code, "days": days, "only_problems": only_problems},
+        {
+            "partner_code": partner_code,
+            "facility_code": facility_code,
+            "days": days,
+            "end_date": end_date,
+            "only_problems": only_problems,
+        },
     )
 
 
