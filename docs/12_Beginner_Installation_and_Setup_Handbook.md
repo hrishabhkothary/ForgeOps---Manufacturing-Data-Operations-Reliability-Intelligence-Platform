@@ -588,7 +588,7 @@ python -m pytest
 `forgeops_test` database: they reset it and load the small demo profile at the start (the suite refuses to run if
 the test database name equals the main one). Your demo data in `forgeops` is never touched.
 
-**Success looks like:** dots and finally a line such as `285 passed in 75.12s`.
+**Success looks like:** dots and finally a line such as `315 passed in 74.61s` (the number grows as tests are added).
 
 Useful variants:
 

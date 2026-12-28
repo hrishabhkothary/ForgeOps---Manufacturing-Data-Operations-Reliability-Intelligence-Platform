@@ -93,7 +93,7 @@ operations viewer, partner viewer, AI client (MCP).
 | NFR-5 | Reliability | No record silently lost; operations idempotent | Raw record storage, DLQ, hashes, unique constraints, savepoints |
 | NFR-6 | Performance | Dashboard and typical queries respond in about a second on the demo volume (≈ 40k events) on a laptop | Indexes designed for the access paths; measured during testing (see docs/10) |
 | NFR-7 | Usability | Every page usable by its roles; no dead links or placeholder features | Navigation built from permissions; UI tests render every page for four roles |
-| NFR-8 | Maintainability | Modular services, type hints, lint-clean, tests | `ruff`, 280+ automated tests, generated reference docs |
+| NFR-8 | Maintainability | Modular services, type hints, lint-clean, tests | `ruff`, 315 automated tests, generated reference docs |
 | NFR-9 | Reproducibility | Pinned dependencies, deterministic data | `requirements.txt`, seed + anchor date |
 | NFR-10 | Portability | Runs on Windows 11 with Python 3.12 and PostgreSQL 15+ | Verified on Windows 11, Python 3.12.10, PostgreSQL 19.0 |
 | NFR-11 | Operability | Scripts for setup, start, stop, verify, seed; health and readiness endpoints | `scripts/`, `/api/v1/health/ready`, `verify` |
