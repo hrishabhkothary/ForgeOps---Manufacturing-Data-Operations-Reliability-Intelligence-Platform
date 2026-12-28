@@ -83,7 +83,7 @@ def search_articles(session: Session, query: str, *, limit: int = 5, category: s
                            'MaxFragments=2, MaxWords=28, MinWords=12, StartSel=**, StopSel=**') AS snippet
           FROM kb_articles a, q
          WHERE (a.search_vector @@ q.tsq OR a.search_vector @@ q.any_tsq)
-           AND (:category IS NULL OR a.category = :category)
+           AND (CAST(:category AS text) IS NULL OR a.category = :category)
          ORDER BY score DESC, a.title
          LIMIT :limit""")
     rows = session.execute(sql, {"q": query, "limit": limit, "category": category}).mappings()

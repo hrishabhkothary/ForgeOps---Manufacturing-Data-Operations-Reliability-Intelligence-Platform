@@ -475,10 +475,13 @@ def evaluate_ticket_sla(ticket: SupportTicket, now: datetime | None = None) -> s
 
 
 def lookup_names(session: Session) -> dict[str, dict[int, str]]:
-    """id -> display maps used by the API to render tickets."""
+    """id -> display maps used by the API to render tickets.
+
+    Only non-sensitive user columns are selected, so this also works on the read-only role."""
+    users = session.execute(select(User.id, User.username, User.full_name)).all()
     return {
-        "users": {u.id: u.username for u in session.scalars(select(User))},
-        "user_names": {u.id: u.full_name for u in session.scalars(select(User))},
+        "users": {uid: username for uid, username, _ in users},
+        "user_names": {uid: full_name for uid, _, full_name in users},
         "partners": {p.id: p.partner_code for p in session.scalars(select(ManufacturingPartner))},
         "facilities": {f.id: f.facility_code for f in session.scalars(select(Facility))},
         "lines": {line.id: line.line_code for line in session.scalars(select(ProductionLine))},

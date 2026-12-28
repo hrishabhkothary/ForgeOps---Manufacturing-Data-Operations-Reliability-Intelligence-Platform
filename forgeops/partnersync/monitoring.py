@@ -145,7 +145,7 @@ SELECT i.id, i.integration_code, i.name, i.method, i.direction, i.status AS conf
   LEFT JOIN drift ON drift.integration_id = i.id
   LEFT JOIN queue ON queue.integration_id = i.id
   LEFT JOIN lag ON lag.partner_id = i.partner_id AND lag.source_channel = i.method
- WHERE (:partner_id IS NULL OR i.partner_id = :partner_id)
+ WHERE (CAST(:partner_id AS integer) IS NULL OR i.partner_id = :partner_id)
  ORDER BY p.partner_code, i.integration_code
 """).bindparams()
 
@@ -204,7 +204,7 @@ def status_code_breakdown(session: Session, integration_id: int | None, *, hours
     sql = text("""
         SELECT coalesce(status_code::text, 'no response') AS status_code, outcome, count(*) AS requests
           FROM api_request_logs
-         WHERE requested_at >= :since AND (:iid IS NULL OR integration_id = :iid)
+         WHERE requested_at >= :since AND (CAST(:iid AS integer) IS NULL OR integration_id = :iid)
          GROUP BY 1, 2 ORDER BY 3 DESC""")
     return [dict(r) for r in session.execute(sql, {"iid": integration_id,
                                                    "since": now - timedelta(hours=hours)}).mappings()]
@@ -221,7 +221,7 @@ def recent_runs(session: Session, *, partner_id: int | None = None, limit: int =
           FROM ingestion_runs r
           JOIN manufacturing_partners p ON p.id = r.partner_id
           JOIN partner_integrations i ON i.id = r.integration_id
-         WHERE (:pid IS NULL OR r.partner_id = :pid) AND (:status IS NULL OR r.status = :status)
+         WHERE (CAST(:pid AS integer) IS NULL OR r.partner_id = :pid) AND (CAST(:status AS text) IS NULL OR r.status = :status)
          ORDER BY r.started_at DESC, r.id DESC
          LIMIT :limit""")
     return [dict(r) for r in session.execute(sql, {"pid": partner_id, "limit": limit, "status": status}).mappings()]
