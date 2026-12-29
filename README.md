@@ -124,4 +124,4 @@ detection on all untrusted text · append-only audit log enforced by a database 
 
 ## Licence
 
-No licence has been chosen yet. Until one is added, all rights are reserved by the author.
+No licence has been chosen yet. All rights are reserved by the Hrishabh Kothari.
